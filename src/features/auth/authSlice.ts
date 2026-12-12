@@ -117,6 +117,20 @@ export const resetPassword = createAsyncThunk<
   }
 });
 
+export const resendVerificationEmail = createAsyncThunk<
+  void,
+  string,
+  { rejectValue: ApiError }
+>('auth/resendVerificationEmail', async (email, { rejectWithValue }) => {
+  try {
+    await authApi.resendVerificationEmail(email);
+  } catch (error) {
+    return rejectWithValue(
+      toApiError(error, 'RESEND_VERIFICATION_FAILED', 'Unable to resend the verification email.'),
+    );
+  }
+});
+
 export const updatePassword = createAsyncThunk<
   void,
   string,

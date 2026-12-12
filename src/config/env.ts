@@ -5,8 +5,11 @@ const readEnv = (key: string): string | undefined => {
 
 export const env = {
   apiBaseUrl: readEnv('VITE_API_BASE_URL') || '/api/v1',
-  supabaseUrl: readEnv('VITE_SUPABASE_URL'),
-  supabaseAnonKey: readEnv('VITE_SUPABASE_ANON_KEY'),
+  supabaseUrl:
+    readEnv('VITE_SUPABASE_URL') || 'https://ptrgmrowgcwrkojtjyhi.supabase.co',
+  supabaseAnonKey:
+    readEnv('VITE_SUPABASE_ANON_KEY') ||
+    'sb_publishable_PrX0kcVZgyL-nwPv6HX_fQ_5JhTC5Gu',
 };
 
 export const hasSupabaseConfig = Boolean(env.supabaseUrl && env.supabaseAnonKey);

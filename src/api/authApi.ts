@@ -110,7 +110,9 @@ export const authApi = {
         email: request.email,
         password: request.password,
         options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
           data: {
+            name: request.name,
             display_name: request.name,
           },
         },
@@ -167,6 +169,104 @@ export const authApi = {
       // A live Supabase session remains the source of truth even when the
       // backend profile load fails; rejecting here would drop an
       // authenticated user back onto the login page after a transient error.
+      let user: AuthUserResponse | null = null;
+      try {
+        user = await this.getCurrentUser();
+      } catch {
+        user = null;
+      }
+
+      return {
+        session: getSessionSummary(data.session),
+        user,
+      };
+    } catch (error) {
+      throw getAuthError(error);
+    }
+  },
+
+  async resendVerificationEmail(email: string): Promise<void> {
+    try {
+      const client = requireSupabase();
+      const { error } = await client.auth.resend({
+        type: 'signup',
+        email: email.trim(),
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+        },
+      });
+      if (error) throw error;
+    } catch (error) {
+      throw getAuthError(error);
+    }
+  },
+
+  async verifyEmailCallback(): Promise<{
+    session: SupabaseSessionSummary | null;
+    user: AuthUserResponse | null;
+  }> {
+    try {
+      const client = requireSupabase();
+      const searchParams = new URLSearchParams(window.location.search);
+      const hashParams = new URLSearchParams(
+        window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash,
+      );
+
+      const urlError = searchParams.get('error') || hashParams.get('error');
+      const urlErrorDescription =
+        searchParams.get('error_description') || hashParams.get('error_description');
+      const urlErrorCode = searchParams.get('error_code') || hashParams.get('error_code');
+
+      if (urlError || urlErrorDescription) {
+        throw {
+          code: urlErrorCode || urlError || 'EMAIL_VERIFICATION_FAILED',
+          message:
+            urlErrorDescription ||
+            'This email verification link is invalid or has expired. Please request a new confirmation email.',
+        };
+      }
+
+      const tokenHash = searchParams.get('token_hash');
+      const otpType = searchParams.get('type');
+      const code = searchParams.get('code');
+
+      if (tokenHash && otpType) {
+        const { data, error } = await client.auth.verifyOtp({
+          token_hash: tokenHash,
+          type: otpType as 'signup' | 'email' | 'recovery' | 'invite' | 'magiclink' | 'email_change',
+        });
+        if (error) throw error;
+        if (data.session) {
+          let user: AuthUserResponse | null = null;
+          try {
+            user = await this.getCurrentUser();
+          } catch {
+            user = null;
+          }
+          return { session: getSessionSummary(data.session), user };
+        }
+      }
+
+      if (code) {
+        const { data, error } = await client.auth.exchangeCodeForSession(code);
+        if (error) throw error;
+        if (data.session) {
+          let user: AuthUserResponse | null = null;
+          try {
+            user = await this.getCurrentUser();
+          } catch {
+            user = null;
+          }
+          return { session: getSessionSummary(data.session), user };
+        }
+      }
+
+      const { data, error } = await client.auth.getSession();
+      if (error) throw error;
+      if (!data.session) {
+        return { session: null, user: null };
+      }
+
       let user: AuthUserResponse | null = null;
       try {
         user = await this.getCurrentUser();

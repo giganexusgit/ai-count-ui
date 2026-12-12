@@ -6,6 +6,7 @@ import { LoginPage } from './components/auth/LoginPage';
 import { SignupPage } from './components/auth/SignupPage';
 import { ForgotPasswordPage } from './components/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from './components/auth/ResetPasswordPage';
+import { AuthCallbackPage } from './components/auth/AuthCallbackPage';
 import { CreateOrganizationPage } from './components/onboarding/CreateOrganizationPage';
 import { Sidebar } from './components/layout/Sidebar';
 import { TopNav } from './components/layout/TopNav';
@@ -64,16 +65,38 @@ const AppContent: React.FC = () => {
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
+  const hasAuthCallbackParams = (() => {
+    const search = new URLSearchParams(window.location.search);
+    const hash = new URLSearchParams(
+      window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash,
+    );
+    return (
+      search.has('code') ||
+      search.has('token_hash') ||
+      search.has('error') ||
+      hash.has('access_token') ||
+      hash.has('error')
+    );
+  })();
+
+  if (currentRoute === '/reset-password') {
+    return <ResetPasswordPage navigate={navigate} />;
+  }
+
+  if (
+    currentRoute === '/auth/callback' ||
+    currentRoute === '/verify-email' ||
+    hasAuthCallbackParams
+  ) {
+    return <AuthCallbackPage navigate={navigate} />;
+  }
+
   if (isInitializing) {
     return (
       <div className="min-h-screen bg-neutral-50 flex items-center justify-center text-xs text-neutral-500 font-mono">
         Restoring secure session...
       </div>
     );
-  }
-
-  if (currentRoute === '/reset-password') {
-    return <ResetPasswordPage navigate={navigate} />;
   }
 
   // Public / Auth routing if not authenticated

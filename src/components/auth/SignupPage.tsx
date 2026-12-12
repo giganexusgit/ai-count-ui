@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, ArrowRight, CheckCircle2, Shield } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
-import { signup } from '../../features/auth/authSlice';
+import { signup, resendVerificationEmail } from '../../features/auth/authSlice';
 
 interface SignupPageProps {
   navigate: (route: string) => void;
@@ -18,6 +18,8 @@ export const SignupPage: React.FC<SignupPageProps> = ({ navigate }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [resending, setResending] = useState(false);
+  const [resendMessage, setResendMessage] = useState('');
   const loading = authStatus === 'loading';
 
   // Simple password strength calculation
@@ -54,6 +56,7 @@ export const SignupPage: React.FC<SignupPageProps> = ({ navigate }) => {
 
     setError('');
     setSuccessMessage('');
+    setResendMessage('');
 
     try {
       const result = await dispatch(signup({ name, email, password })).unwrap();
@@ -68,6 +71,25 @@ export const SignupPage: React.FC<SignupPageProps> = ({ navigate }) => {
           ? String((errorResponse as { message: unknown }).message)
           : authError?.message || 'Unable to create the account.',
       );
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!email.trim() || resending) return;
+    setResending(true);
+    setError('');
+    setResendMessage('');
+    try {
+      await dispatch(resendVerificationEmail(email.trim())).unwrap();
+      setResendMessage(`A new confirmation email has been sent to ${email.trim()}.`);
+    } catch (errorResponse) {
+      setError(
+        typeof errorResponse === 'object' && errorResponse && 'message' in errorResponse
+          ? String((errorResponse as { message: unknown }).message)
+          : 'Unable to resend the confirmation email.',
+      );
+    } finally {
+      setResending(false);
     }
   };
 
@@ -105,8 +127,27 @@ export const SignupPage: React.FC<SignupPageProps> = ({ navigate }) => {
         )}
 
         {successMessage && (
-          <div className="mb-5 p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xs">
-            {successMessage}
+          <div className="mb-5 p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xs space-y-2">
+            <p>{successMessage}</p>
+            {resendMessage && <p className="font-medium text-emerald-900">{resendMessage}</p>}
+            <div className="flex items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={handleResendVerification}
+                disabled={resending}
+                className="font-medium underline hover:text-emerald-950 disabled:opacity-50 cursor-pointer"
+              >
+                {resending ? 'Sending...' : 'Resend verification email'}
+              </button>
+              <span className="text-emerald-400">|</span>
+              <button
+                type="button"
+                onClick={() => navigate('/login')}
+                className="font-medium underline hover:text-emerald-950 cursor-pointer"
+              >
+                Go to Sign In
+              </button>
+            </div>
           </div>
         )}
 

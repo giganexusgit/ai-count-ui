@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Lock, Mail, Eye, EyeOff, ArrowRight, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
-import { login } from '../../features/auth/authSlice';
+import { login, resendVerificationEmail } from '../../features/auth/authSlice';
 
 interface LoginPageProps {
   navigate: (route: string) => void;
@@ -16,6 +16,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ navigate }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState('');
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendMessage, setResendMessage] = useState('');
   const loading = authStatus === 'loading';
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -29,16 +32,46 @@ export const LoginPage: React.FC<LoginPageProps> = ({ navigate }) => {
       return;
     }
     setError('');
+    setNeedsVerification(false);
+    setResendMessage('');
 
     try {
       await dispatch(login({ email, password })).unwrap();
       navigate('/dashboard');
     } catch (error) {
-      setError(
+      const errorMessage =
         typeof error === 'object' && error && 'message' in error
           ? String((error as { message: unknown }).message)
-          : authError?.message || 'Unable to sign in. Please check your credentials.',
+          : authError?.message || 'Unable to sign in. Please check your credentials.';
+      const errorCode =
+        typeof error === 'object' && error && 'code' in error
+          ? String((error as { code: unknown }).code)
+          : '';
+      if (
+        errorCode === 'email_not_confirmed' ||
+        errorMessage.toLowerCase().includes('email not confirmed')
+      ) {
+        setNeedsVerification(true);
+      }
+      setError(errorMessage);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!email.trim() || resending) return;
+    setResending(true);
+    setResendMessage('');
+    try {
+      await dispatch(resendVerificationEmail(email.trim())).unwrap();
+      setResendMessage(`Confirmation email sent to ${email.trim()}. Please check your inbox.`);
+    } catch (err) {
+      setError(
+        typeof err === 'object' && err && 'message' in err
+          ? String((err as { message: unknown }).message)
+          : 'Unable to resend confirmation email.',
       );
+    } finally {
+      setResending(false);
     }
   };
 
@@ -70,8 +103,24 @@ export const LoginPage: React.FC<LoginPageProps> = ({ navigate }) => {
         </div>
 
         {error && (
-          <div className="mb-5 p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xs flex items-center gap-2">
-            <span>{error}</span>
+          <div className="mb-5 p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xs space-y-2">
+            <p>{error}</p>
+            {needsVerification && (
+              <button
+                type="button"
+                onClick={handleResendVerification}
+                disabled={resending}
+                className="font-medium underline hover:text-red-900 disabled:opacity-50 cursor-pointer"
+              >
+                {resending ? 'Sending...' : 'Resend confirmation email'}
+              </button>
+            )}
+          </div>
+        )}
+
+        {resendMessage && (
+          <div className="mb-5 p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xs">
+            {resendMessage}
           </div>
         )}
 
