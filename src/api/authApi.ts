@@ -78,7 +78,10 @@ export const authApi = {
   }> {
     try {
       const client = requireSupabase();
-      const { data, error } = await client.auth.signInWithPassword(credentials);
+      const { data, error } = await client.auth.signInWithPassword({
+        email: credentials.email.trim(),
+        password: credentials.password,
+      });
       if (error) throw error;
       if (!data.session) {
         throw { message: 'No authenticated session was returned.' };
@@ -107,7 +110,7 @@ export const authApi = {
     try {
       const client = requireSupabase();
       const { data, error } = await client.auth.signUp({
-        email: request.email,
+        email: request.email.trim(),
         password: request.password,
         options: {
           emailRedirectTo: `${window.location.origin}/auth/callback`,
