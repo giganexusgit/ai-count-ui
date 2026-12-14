@@ -48,3 +48,21 @@ export interface CustomerListResponse {
 export interface DeleteCustomerResponse {
   success: boolean;
 }
+
+export interface GstinLookupResponse {
+  gstin: string;
+  legalName: string;
+  tradeName: string;
+  pan: string;
+  status: string;
+  taxpayerType: string;
+  businessConstitution: string;
+  registrationDate: string;
+  cancellationDate: string;
+  stateCode: string;
+  state: string;
+  address: string;
+  city: string;
+  pincode: string;
+  blockStatus: string;
+}

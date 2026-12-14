@@ -6,6 +6,7 @@ import type {
   UpdateCustomerDto,
   CustomerListResponse,
   DeleteCustomerResponse,
+  GstinLookupResponse,
 } from './customersTypes';
 
 export const customersApi = {
@@ -28,5 +29,11 @@ export const customersApi = {
   async remove(id: string): Promise<DeleteCustomerResponse> {
     const response = await apiClient.delete(`/customers/${id}`);
     return unwrapApiResponse<DeleteCustomerResponse>(response.data);
+  },
+  async lookupByGstin(gstin: string): Promise<GstinLookupResponse> {
+    const response = await apiClient.get(
+      `/customers/gstin-lookup/${encodeURIComponent(gstin.trim().toUpperCase())}`,
+    );
+    return unwrapApiResponse<GstinLookupResponse>(response.data);
   },
 };

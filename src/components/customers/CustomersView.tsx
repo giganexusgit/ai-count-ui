@@ -10,6 +10,7 @@ import {
 } from '../../features/customers/customersSlice';
 import { formatINR, validateGSTIN } from '../../utils/formatters';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
+import { customersApi } from '../../api/customersApi';
 import type { Customer, CreateCustomerDto } from '../../api/customersTypes';
 
 interface CustomersViewProps {
@@ -40,6 +41,9 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState('');
+  const [entryMethod, setEntryMethod] = useState<'gstin' | 'manual'>('gstin');
+  const [fetchingGst, setFetchingGst] = useState(false);
+  const [gstFetchNotice, setGstFetchNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -77,7 +81,61 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
   const openAddModal = () => {
     setForm(emptyForm);
     setFormError('');
+    setEntryMethod('gstin');
+    setGstFetchNotice('');
     setIsAddModalOpen(true);
+  };
+
+  const handleFetchGstDetails = async () => {
+    if (fetchingGst) return;
+    const cleanGstin = form.gstin.toUpperCase().trim();
+    const validation = validateGSTIN(cleanGstin);
+    if (!validation.isValid) {
+      setFormError(validation.message);
+      return;
+    }
+
+    setFetchingGst(true);
+    setFormError('');
+    setGstFetchNotice('');
+    try {
+      const result = await customersApi.lookupByGstin(cleanGstin);
+      const stateValue =
+        result.state && result.stateCode
+          ? `${result.state} (${result.stateCode})`
+          : result.state || result.stateCode;
+      const addressValue =
+        result.address && result.pincode && !result.address.includes(result.pincode)
+          ? `${result.address}, ${result.pincode}`
+          : result.address;
+
+      setForm((prev) => ({
+        ...prev,
+        name: result.legalName || prev.name,
+        tradeName: result.tradeName || prev.tradeName,
+        gstin: result.gstin || prev.gstin,
+        pan: result.pan || prev.pan,
+        address: addressValue || prev.address,
+        city: result.city || prev.city,
+        state: stateValue || prev.state,
+      }));
+
+      const details = [
+        result.tradeName ? `Trade Name: ${result.tradeName}` : '',
+        result.status ? `Status: ${result.status}` : '',
+        result.taxpayerType ? `Type: ${result.taxpayerType}` : '',
+        result.registrationDate ? `Reg: ${result.registrationDate}` : '',
+      ].filter(Boolean);
+      setGstFetchNotice(
+        details.length > 0
+          ? `GST details fetched (${details.join(' · ')}). Review and complete remaining fields before saving.`
+          : 'GST details fetched. Review and complete remaining fields before saving.',
+      );
+    } catch (err) {
+      setFormError(getApiErrorMessage(err, 'Unable to fetch GST details.'));
+    } finally {
+      setFetchingGst(false);
+    }
   };
 
   const openDetail = (cust: Customer) => {
@@ -204,27 +262,13 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
   const totalOutstanding = customers.reduce((sum, c) => sum + (c.outstandingBalance ?? 0), 0);
   const gstinValidation = validateGSTIN(form.gstin);
 
-  const renderFormFields = (isEdit: boolean) => (
-    <form onSubmit={isEdit ? handleUpdateCustomer : handleAddCustomer} className="p-6 space-y-4 text-xs">
+  const renderFormFields = (isEdit: boolean) => {
+    const gstinField = (
       <div>
         <label className="block font-medium text-slate-700 mb-1">
-          Customer Legal Business Name *
+          GSTIN (15-characters)
         </label>
-        <input
-          type="text"
-          required
-          placeholder="e.g. Tata Motors Limited"
-          value={form.name}
-          onChange={setField('name')}
-          className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900 uppercase font-mono"
-        />
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="block font-medium text-slate-700 mb-1">
-            GSTIN (15-characters)
-          </label>
+        <div className="flex gap-2">
           <input
             type="text"
             maxLength={15}
@@ -240,24 +284,113 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
             }}
             className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono uppercase focus:outline-none focus:border-slate-900"
           />
-          {form.gstin && !gstinValidation.isValid && (
-            <p className="mt-1 text-[10px] text-red-600 font-mono">{gstinValidation.message}</p>
+          {!isEdit && entryMethod === 'gstin' && (
+            <button
+              type="button"
+              onClick={handleFetchGstDetails}
+              disabled={fetchingGst || !gstinValidation.isValid}
+              className="px-3 py-2 bg-slate-950 text-white rounded-xs text-xs font-medium hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+            >
+              {fetchingGst ? 'Fetching...' : 'Fetch GST Details'}
+            </button>
           )}
         </div>
-        <div>
-          <label className="block font-medium text-slate-700 mb-1">
-            PAN Number
-          </label>
-          <input
-            type="text"
-            maxLength={10}
-            placeholder="AABCT9981F"
-            value={form.pan}
-            onChange={(e) => setForm((prev) => ({ ...prev, pan: e.target.value.toUpperCase().replace(/\s/g, '') }))}
-            className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono uppercase focus:outline-none focus:border-slate-900"
-          />
-        </div>
-      </div>      <div className="grid grid-cols-2 gap-3">
+        {form.gstin && !gstinValidation.isValid && (
+          <p className="mt-1 text-[10px] text-red-600 font-mono">{gstinValidation.message}</p>
+        )}
+      </div>
+    );
+
+    const panField = (
+      <div>
+        <label className="block font-medium text-slate-700 mb-1">
+          PAN Number
+        </label>
+        <input
+          type="text"
+          maxLength={10}
+          placeholder="AABCT9981F"
+          value={form.pan}
+          onChange={(e) => setForm((prev) => ({ ...prev, pan: e.target.value.toUpperCase().replace(/\s/g, '') }))}
+          className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono uppercase focus:outline-none focus:border-slate-900"
+        />
+      </div>
+    );
+
+    const legalNameField = (
+      <div>
+        <label className="block font-medium text-slate-700 mb-1">
+          Customer Legal Business Name *
+        </label>
+        <input
+          type="text"
+          required
+          placeholder="e.g. Tata Motors Limited"
+          value={form.name}
+          onChange={setField('name')}
+          className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900 uppercase font-mono"
+        />
+      </div>
+    );
+
+    return (
+      <form onSubmit={isEdit ? handleUpdateCustomer : handleAddCustomer} className="p-6 space-y-4 text-xs">
+        {!isEdit && (
+          <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 border border-slate-200 rounded-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setEntryMethod('gstin');
+                setFormError('');
+              }}
+              className={`py-1.5 px-3 rounded-xs text-xs font-medium transition-colors ${
+                entryMethod === 'gstin'
+                  ? 'bg-slate-950 text-white'
+                  : 'text-slate-700 hover:bg-white'
+              }`}
+            >
+              By GSTIN
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEntryMethod('manual');
+                setFormError('');
+              }}
+              className={`py-1.5 px-3 rounded-xs text-xs font-medium transition-colors ${
+                entryMethod === 'manual'
+                  ? 'bg-slate-950 text-white'
+                  : 'text-slate-700 hover:bg-white'
+              }`}
+            >
+              Manual Entry
+            </button>
+          </div>
+        )}
+
+        {!isEdit && entryMethod === 'gstin' && gstFetchNotice && (
+          <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xs">
+            {gstFetchNotice}
+          </div>
+        )}
+
+        {!isEdit && entryMethod === 'gstin' ? (
+          <>
+            {gstinField}
+            {legalNameField}
+            {panField}
+          </>
+        ) : (
+          <>
+            {legalNameField}
+            <div className="grid grid-cols-2 gap-3">
+              {gstinField}
+              {panField}
+            </div>
+          </>
+        )}
+
+        <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="block font-medium text-slate-700 mb-1">
             Finance / Accounts Email *
@@ -374,7 +507,8 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
         </button>
       </div>
     </form>
-  );
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -522,9 +656,8 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
                     {formatINR(cust.creditLimit ?? 0, false)}
                   </td>
                   <td
-                    className={`text-right font-mono font-bold whitespace-nowrap ${
-                      (cust.outstandingBalance ?? 0) > 0 ? 'text-amber-700' : 'text-slate-900'
-                    }`}
+                    className={`text-right font-mono font-bold whitespace-nowrap ${(cust.outstandingBalance ?? 0) > 0 ? 'text-amber-700' : 'text-slate-900'
+                      }`}
                   >
                     {formatINR(cust.outstandingBalance ?? 0)}
                   </td>
