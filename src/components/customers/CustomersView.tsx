@@ -343,11 +343,10 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
                 setEntryMethod('gstin');
                 setFormError('');
               }}
-              className={`py-1.5 px-3 rounded-xs text-xs font-medium transition-colors ${
-                entryMethod === 'gstin'
-                  ? 'bg-slate-950 text-white'
-                  : 'text-slate-700 hover:bg-white'
-              }`}
+              className={`py-1.5 px-3 rounded-xs text-xs font-medium transition-colors ${entryMethod === 'gstin'
+                ? 'bg-slate-950 text-white'
+                : 'text-slate-700 hover:bg-white'
+                }`}
             >
               By GSTIN
             </button>
@@ -357,11 +356,10 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
                 setEntryMethod('manual');
                 setFormError('');
               }}
-              className={`py-1.5 px-3 rounded-xs text-xs font-medium transition-colors ${
-                entryMethod === 'manual'
-                  ? 'bg-slate-950 text-white'
-                  : 'text-slate-700 hover:bg-white'
-              }`}
+              className={`py-1.5 px-3 rounded-xs text-xs font-medium transition-colors ${entryMethod === 'manual'
+                ? 'bg-slate-950 text-white'
+                : 'text-slate-700 hover:bg-white'
+                }`}
             >
               Manual Entry
             </button>
@@ -391,122 +389,122 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
         )}
 
         <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="block font-medium text-slate-700 mb-1">
-            Finance / Accounts Email *
-          </label>
-          <input
-            type="email"
-            required
-            placeholder="billing@tatamotors.com"
-            value={form.email}
-            onChange={setField('email')}
-            className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
-          />
+          <div>
+            <label className="block font-medium text-slate-700 mb-1">
+              Finance / Accounts Email *
+            </label>
+            <input
+              type="email"
+              required
+              placeholder="billing@tatamotors.com"
+              value={form.email}
+              onChange={setField('email')}
+              className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
+            />
+          </div>
+          <div>
+            <label className="block font-medium text-slate-700 mb-1">
+              Phone / Contact *
+            </label>
+            <input
+              type="text"
+              required
+              placeholder="+91 22 6656 1234"
+              value={form.phone}
+              onChange={setField('phone')}
+              className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900 font-mono"
+            />
+          </div>
         </div>
+
         <div>
           <label className="block font-medium text-slate-700 mb-1">
-            Phone / Contact *
+            Billing Address *
           </label>
           <input
             type="text"
             required
-            placeholder="+91 22 6656 1234"
-            value={form.phone}
-            onChange={setField('phone')}
-            className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900 font-mono"
-          />
-        </div>
-      </div>
-
-      <div>
-        <label className="block font-medium text-slate-700 mb-1">
-          Billing Address *
-        </label>
-        <input
-          type="text"
-          required
-          placeholder="Plot 10, Industrial Estate"
-          value={form.address}
-          onChange={setField('address')}
-          className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
-        />
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="block font-medium text-slate-700 mb-1">City *</label>
-          <input
-            type="text"
-            required
-            value={form.city}
-            onChange={setField('city')}
+            placeholder="Plot 10, Industrial Estate"
+            value={form.address}
+            onChange={setField('address')}
             className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
           />
         </div>
-        <div>
-          <label className="block font-medium text-slate-700 mb-1">State & Code *</label>
-          <input
-            type="text"
-            required
-            value={form.state}
-            onChange={setField('state')}
-            className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
-          />
-        </div>
-      </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="block font-medium text-slate-700 mb-1">
-            Credit Limit (INR ₹)
-          </label>
-          <input
-            type="number"
-            value={form.creditLimit}
-            onChange={setField('creditLimit')}
-            className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono focus:outline-none focus:border-slate-900"
-          />
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="block font-medium text-slate-700 mb-1">City *</label>
+            <input
+              type="text"
+              required
+              value={form.city}
+              onChange={setField('city')}
+              className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
+            />
+          </div>
+          <div>
+            <label className="block font-medium text-slate-700 mb-1">State & Code *</label>
+            <input
+              type="text"
+              required
+              value={form.state}
+              onChange={setField('state')}
+              className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
+            />
+          </div>
         </div>
-        <div>
-          <label className="block font-medium text-slate-700 mb-1">
-            Payment Terms (Days)
-          </label>
-          <select
-            value={form.paymentTermsDays}
-            onChange={setField('paymentTermsDays')}
-            className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono focus:outline-none focus:border-slate-900 bg-white"
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="block font-medium text-slate-700 mb-1">
+              Credit Limit (INR ₹)
+            </label>
+            <input
+              type="number"
+              value={form.creditLimit}
+              onChange={setField('creditLimit')}
+              className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono focus:outline-none focus:border-slate-900"
+            />
+          </div>
+          <div>
+            <label className="block font-medium text-slate-700 mb-1">
+              Payment Terms (Days)
+            </label>
+            <select
+              value={form.paymentTermsDays}
+              onChange={setField('paymentTermsDays')}
+              className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono focus:outline-none focus:border-slate-900 bg-white"
+            >
+              <option value="0">Immediate / Advance</option>
+              <option value="15">Net 15 Days</option>
+              <option value="30">Net 30 Days</option>
+              <option value="45">Net 45 Days</option>
+              <option value="60">Net 60 Days</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
+          <button
+            type="button"
+            onClick={() => (isEdit ? setIsEditModalOpen(false) : setIsAddModalOpen(false))}
+            className="px-4 py-2 border border-slate-300 text-slate-700 rounded-xs hover:bg-slate-50 font-medium"
           >
-            <option value="0">Immediate / Advance</option>
-            <option value="15">Net 15 Days</option>
-            <option value="30">Net 30 Days</option>
-            <option value="45">Net 45 Days</option>
-            <option value="60">Net 60 Days</option>
-          </select>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="px-5 py-2 bg-slate-950 text-white hover:bg-slate-800 rounded-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {submitting
+              ? 'Saving…'
+              : isEdit
+                ? 'Update Customer Record'
+                : 'Save Customer Record'}
+          </button>
         </div>
-      </div>
-
-      <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
-        <button
-          type="button"
-          onClick={() => (isEdit ? setIsEditModalOpen(false) : setIsAddModalOpen(false))}
-          className="px-4 py-2 border border-slate-300 text-slate-700 rounded-xs hover:bg-slate-50 font-medium"
-        >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={submitting}
-          className="px-5 py-2 bg-slate-950 text-white hover:bg-slate-800 rounded-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {submitting
-            ? 'Saving…'
-            : isEdit
-              ? 'Update Customer Record'
-              : 'Save Customer Record'}
-        </button>
-      </div>
-    </form>
+      </form>
     );
   };
 

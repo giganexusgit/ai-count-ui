@@ -1,0 +1,95 @@
+
+name: AI Count Frontend - Production Deployment
+
+on:
+  push:
+    branches:
+      - prod
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aicount-frontend-production
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    name: Build and Deploy Production
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Checkout Production Branch
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: TypeScript Validation
+        run: npm run lint
+
+      - name: Build Production Frontend
+        run: npm run build
+        env:
+          VITE_BACKEND_URL: https://aicount.giganexus.info
+          VITE_API_BASE_URL: /api/v1
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+
+      - name: Verify Build Output
+        run: test -f dist/index.html
+
+      - name: Create Remote Release Directory
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USERNAME }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          script: |
+            mkdir -p /var/www/aicount-ui/releases/${{ github.sha }}
+
+      - name: Upload Production Build
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USERNAME }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          source: "dist/*"
+          target: "/var/www/aicount-ui/releases/${{ github.sha }}"
+          strip_components: 1
+          overwrite: true
+
+      - name: Activate Production Release
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USERNAME }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          script: |
+            set -e
+
+            RELEASE="/var/www/aicount-ui/releases/${{ github.sha }}"
+            ROOT="/var/www/aicount-ui"
+
+            test -f "$RELEASE/index.html"
+
+            chown -R www-data:www-data "$RELEASE"
+            chmod -R 755 "$RELEASE"
+
+            ln -sfn "$RELEASE" "$ROOT/current.next"
+            mv -Tf "$ROOT/current.next" "$ROOT/current"
+
+            echo "Production frontend deployed successfully."
+            echo "Release: ${{ github.sha }}"
