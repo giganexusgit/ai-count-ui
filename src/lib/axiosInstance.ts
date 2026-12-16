@@ -33,6 +33,7 @@ const requiresTenantHeader = (url: string | undefined): boolean => {
   if (!url) return false;
   // Strip any query string for matching.
   const path = url.split('?')[0];
+  if (path.startsWith('/organizations/gstin-lookup/')) return false;
   if (TENANT_HEADER_REQUIRED_PATH.test(path)) return true;
   return TENANT_HEADER_ALWAYS_REQUIRED_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
 };

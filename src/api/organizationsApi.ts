@@ -1,6 +1,7 @@
 import { apiClient } from '../lib/axiosInstance';
 import { toApiError } from '../lib/apiError';
 import { unwrapApiResponse } from './response';
+import type { GstinLookupResponse } from './customersTypes';
 import type {
   CreateOrganizationRequest,
   OrganizationResponse,
@@ -8,6 +9,17 @@ import type {
 } from './types';
 
 export const organizationsApi = {
+  async lookupByGstin(gstin: string): Promise<GstinLookupResponse> {
+    try {
+      const response = await apiClient.get(
+        `/organizations/gstin-lookup/${encodeURIComponent(gstin)}`,
+      );
+      return unwrapApiResponse<GstinLookupResponse>(response.data);
+    } catch (error) {
+      throw toApiError(error);
+    }
+  },
+
   async list(): Promise<OrganizationResponse[]> {
     try {
       const response = await apiClient.get('/organizations');
