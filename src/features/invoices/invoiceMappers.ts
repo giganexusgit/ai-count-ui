@@ -98,6 +98,7 @@ export const toCreateInvoiceRequestFromForm = (
       const rate = Number(item.rate) || 0;
       const quantity = Number(item.quantity) || 0;
       return {
+        ...(item.productId ? { productId: item.productId } : {}),
         description: item.description.trim(),
         quantity,
         unitPrice: rate,

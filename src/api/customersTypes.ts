@@ -6,8 +6,8 @@ export interface Customer {
   gstin?: string;
   pan?: string;
   contactPerson?: string;
-  email: string;
-  phone: string;
+  email?: string | null;
+  phone?: string | null;
   address: string;
   city: string;
   state: string;
@@ -27,8 +27,8 @@ export interface CreateCustomerDto {
   gstin?: string;
   pan?: string;
   contactPerson?: string;
-  email: string;
-  phone: string;
+  email?: string;
+  phone?: string;
   address: string;
   city: string;
   state: string;

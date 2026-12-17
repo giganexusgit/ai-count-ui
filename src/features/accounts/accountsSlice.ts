@@ -24,10 +24,17 @@ export const createAccount = createAsyncThunk('accounts/create', async (payload:
 });
 
 // ThunkArg typed as void so dispatch(fetchAccounts()) works without strictNullChecks.
-export const fetchAccounts = createAsyncThunk<Account[], void>(
+export const fetchAccounts = createAsyncThunk<Account[], { force?: boolean } | void>(
   'accounts/fetchAll',
   async () => {
     return await accountsApi.list();
+  },
+  {
+    condition: (arg, { getState }) => {
+      if (arg && arg.force) return true;
+      const { status } = (getState() as { accounts: AccountsState }).accounts;
+      return status !== 'loading' && status !== 'succeeded';
+    },
   },
 );
 

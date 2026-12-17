@@ -51,15 +51,25 @@ export const createInvitation = createAsyncThunk<
 
 export const fetchMemberships = createAsyncThunk<
   Membership[],
-  void,
+  { force?: boolean } | void,
   { rejectValue: ApiError }
->('memberships/fetchMemberships', async (_, { rejectWithValue }) => {
-  try {
-    return await membershipsApi.list();
-  } catch (err) {
-    return rejectWithValue(err as ApiError);
-  }
-});
+>(
+  'memberships/fetchMemberships',
+  async (_, { rejectWithValue }) => {
+    try {
+      return await membershipsApi.list();
+    } catch (err) {
+      return rejectWithValue(err as ApiError);
+    }
+  },
+  {
+    condition: (arg, { getState }) => {
+      if (arg && arg.force) return true;
+      const { listStatus } = (getState() as { memberships: MembershipsState }).memberships;
+      return listStatus !== 'loading' && listStatus !== 'succeeded';
+    },
+  },
+);
 
 export const updateMemberRole = createAsyncThunk<
   { message: string },

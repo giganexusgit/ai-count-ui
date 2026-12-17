@@ -6,8 +6,8 @@ export interface Vendor {
   gstin?: string;
   pan?: string;
   contactPerson?: string;
-  email: string;
-  phone: string;
+  email?: string | null;
+  phone?: string | null;
   address: string;
   city: string;
   state: string;
@@ -29,8 +29,8 @@ export interface CreateVendorDto {
   gstin?: string;
   pan?: string;
   contactPerson?: string;
-  email: string;
-  phone: string;
+  email?: string;
+  phone?: string;
   address: string;
   city: string;
   state: string;

@@ -31,7 +31,14 @@ export interface Organization {
   address: string;
   city: string;
   state: string;
+  stateCode?: string;
   pincode: string;
+  gstStatus?: string;
+  taxpayerType?: string;
+  businessConstitution?: string;
+  gstRegistrationDate?: string;
+  brandManagementEnabled?: boolean;
+  allowNegativeStock?: boolean;
   email: string;
   phone: string;
   bankName?: string;

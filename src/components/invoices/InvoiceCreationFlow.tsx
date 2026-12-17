@@ -15,6 +15,7 @@ import { useAccounting } from '../../context/AccountingContext';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import {
   createInvoice,
+  finalizeInvoice,
 } from '../../features/invoices/invoicesSlice';
 import { toCreateInvoiceRequestFromForm } from '../../features/invoices/invoiceMappers';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
@@ -29,6 +30,7 @@ import {
   Building2,
   Loader2,
   AlertCircle,
+  Eye,
 } from 'lucide-react';
 
 interface InvoiceCreationFlowProps {
@@ -49,9 +51,54 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
   const [editorMode, setEditorMode] = useState<'wizard' | 'preview'>('wizard');
   const [wizardStep, setWizardStep] = useState<number>(1);
 
-  // Invoice form draft state - single persistent source of truth
+  // Invoice form draft state - clean single-screen defaults
   const [formData, setFormData] = useState<InvoiceFormData>(() => {
-    const base = { ...INITIAL_MOCK_INVOICE };
+    const today = new Date().toISOString().slice(0, 10);
+    const due = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    const base: InvoiceFormData = {
+      ...INITIAL_MOCK_INVOICE,
+      customer: {
+        id: '',
+        name: '',
+        tradeName: '',
+        gstin: '',
+        pan: '',
+        billingAddress: '',
+        shippingAddress: '',
+        city: '',
+        state: '',
+        pincode: '',
+        email: '',
+        phone: '',
+        contactPerson: '',
+        placeOfSupply: currentOrg?.state || '',
+      },
+      metadata: {
+        ...INITIAL_MOCK_INVOICE.metadata,
+        invoiceDate: today,
+        dueDate: due,
+        isInterstate: false,
+      },
+      additionalDiscount: 0,
+      shippingCharges: 0,
+      items: [
+        {
+          id: '1',
+          description: '',
+          hsn: '',
+          quantity: 1,
+          unit: 'Pieces',
+          rate: 0,
+          discountPct: 0,
+          gstRate: 18,
+          amount: 0,
+          cgst: 0,
+          sgst: 0,
+          igst: 0,
+          total: 0,
+        },
+      ],
+    };
     if (currentOrg) {
       base.business = {
         name: currentOrg.name || base.business.name,
@@ -124,17 +171,11 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
       ? formData.customer.id
       : '';
     if (!customerId) {
-      setSaveError(
-        'Please select a registered customer in Step 3 (Customer) before saving.',
-      );
-      setEditorMode('wizard');
-      setWizardStep(3);
+      setSaveError('Please select a customer before saving the invoice.');
       return;
     }
     if (!formData.items.some((item) => item.description.trim())) {
-      setSaveError('Please add at least one line item with a description in Step 4 (Items).');
-      setEditorMode('wizard');
-      setWizardStep(4);
+      setSaveError('Please add at least one line item with a description.');
       return;
     }
 
@@ -280,7 +321,7 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
   return (
     <div className="min-h-screen bg-neutral-100 flex flex-col font-sans">
       {/* Top Application Header Bar */}
-      <header className="sticky top-0 z-20 bg-white border-b border-neutral-200 px-4 sm:px-6 py-3 flex items-center justify-between shadow-2xs">
+      <header className="sticky top-0 z-10 bg-white border-b border-neutral-200 px-4 sm:px-6 py-3 flex items-center justify-between shadow-2xs">
         <div className="flex items-center gap-3">
           {onBackToSales && (
             <button
@@ -323,6 +364,16 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
             title="Reset to sample"
           >
             <RotateCcw size={14} />
+          </button>
+
+          {/* Preview Button */}
+          <button
+            type="button"
+            onClick={() => setEditorMode('preview')}
+            className="px-3 py-1.5 bg-white hover:bg-neutral-100 border border-neutral-300 text-neutral-800 rounded-xs font-mono text-xs font-semibold flex items-center gap-1.5 transition-colors"
+          >
+            <Eye size={14} />
+            <span>Preview</span>
           </button>
 
           {/* Save Draft Button */}
@@ -416,6 +467,30 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
               >
                 <Printer size={13} />
                 <span>Print PDF</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={async () => {
+                  if (!generatedInvoice) return;
+                  setIsSaving(true);
+                  try {
+                    await dispatch(finalizeInvoice(generatedInvoice.id)).unwrap();
+                    const id = generatedInvoice.id;
+                    setGeneratedInvoice(null);
+                    if (onInvoiceCreated) onInvoiceCreated(id);
+                    else if (onBackToSales) onBackToSales();
+                  } catch (err) {
+                    setSaveError(getApiErrorMessage(err, 'Failed to finalize invoice.'));
+                    setGeneratedInvoice(null);
+                  } finally {
+                    setIsSaving(false);
+                  }
+                }}
+                className="flex-1 py-2 px-3 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white rounded-xs text-xs font-mono font-semibold transition-colors"
+              >
+                Finalize &amp; Issue
               </button>
 
               <button

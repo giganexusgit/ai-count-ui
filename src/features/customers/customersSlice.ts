@@ -25,9 +25,19 @@ export const createCustomer = createAsyncThunk('customers/create', async (payloa
 
 // Without strictNullChecks, an optional payloadCreator arg is inferred as a
 // required thunk argument, so type ThunkArg explicitly as void to allow dispatch(fetchCustomers()).
-export const fetchCustomers = createAsyncThunk<CustomerListResponse, void>('customers/fetchAll', async () => {
-  return await customersApi.list();
-});
+export const fetchCustomers = createAsyncThunk<CustomerListResponse, { force?: boolean } | void>(
+  'customers/fetchAll',
+  async () => {
+    return await customersApi.list();
+  },
+  {
+    condition: (arg, { getState }) => {
+      if (arg && arg.force) return true;
+      const { status } = (getState() as { customers: CustomersState }).customers;
+      return status !== 'loading' && status !== 'succeeded';
+    },
+  },
+);
 
 export const fetchCustomerById = createAsyncThunk('customers/fetchById', async (id: string) => {
   return await customersApi.get(id);

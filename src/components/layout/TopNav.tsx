@@ -131,7 +131,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   const { title } = getPageTitle(currentRoute);
 
   return (
-    <header className="h-16 bg-white border-b border-neutral-200 px-3 sm:px-6 lg:px-8 flex items-center justify-between sticky top-0 z-20 shrink-0">
+    <header className="h-16 bg-white border-b border-neutral-200 px-3 sm:px-6 lg:px-8 flex items-center justify-between sticky top-0 z-30 shrink-0">
       {/* Left: Mobile Menu Button & Organization Switcher */}
       <div className="flex items-center space-x-2 sm:space-x-4 min-w-0">
         {/* Mobile Hamburger Menu Toggle */}

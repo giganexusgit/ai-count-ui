@@ -36,6 +36,7 @@ import type {
 } from '../../api/expensesTypes';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { formatINR, formatDate } from '../../utils/formatters';
+import { TablePagination, paginateItems } from '../common/TablePagination';
 
 interface ExpensesViewProps {
   navigate: (route: string) => void;
@@ -55,6 +56,8 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({ navigate }) => {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [refreshTick, setRefreshTick] = useState(0);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedExpenseId, setSelectedExpenseId] = useState<string | null>(null);
@@ -84,7 +87,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({ navigate }) => {
   // wait for an active organization.
   useEffect(() => {
     if (activeOrganizationId) {
-      dispatch(fetchExpenses());
+      dispatch(fetchExpenses(refreshTick > 0 ? { force: true } : undefined));
     }
   }, [activeOrganizationId, refreshTick, dispatch]);
 
@@ -182,6 +185,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({ navigate }) => {
     }
     return true;
   });
+  const paginatedExpenses = paginateItems(filteredExpenses, page, pageSize);
 
   const statusBadgeClass = (status: ExpenseStatus): string => {
     switch (status) {
@@ -555,7 +559,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({ navigate }) => {
                     </td>
                   </tr>
                 ) : (
-                  filteredExpenses.map((exp) => (
+                  paginatedExpenses.map((exp) => (
                     <tr
                       key={exp.id}
                       onClick={() => openExpenseDrawer(exp.id)}
@@ -600,6 +604,13 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({ navigate }) => {
               </tbody>
             </table>
           </div>
+          <TablePagination
+            totalItems={filteredExpenses.length}
+            page={page}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+          />
         </div>
       </div>
 

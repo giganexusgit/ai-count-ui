@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
+import { TablePagination, paginateItems } from '../common/TablePagination';
 import {
   fetchVendorPayments,
   fetchVendorPaymentById,
@@ -60,6 +61,8 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [isRecordModalOpen, setIsRecordModalOpen] = useState(false);
   const [isOcrScanning, setIsOcrScanning] = useState(false);
 
@@ -359,6 +362,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
     }
     return true;
   });
+  const paginatedBills = paginateItems(filteredBills, page, pageSize);
 
   const billStatusBadgeClass = (status: PurchaseBill['status']) => {
     switch (status) {
@@ -524,6 +528,13 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
               </tbody>
             </table>
           </div>
+          <TablePagination
+            totalItems={filteredBills.length}
+            page={page}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+          />
         </div>
       </div>
 
@@ -686,7 +697,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                     </td>
                   </tr>
                 ) : (
-                  filteredBills.map((b) => (
+                  paginatedBills.map((b) => (
                     <tr
                       key={b.id}
                       onClick={() => {
@@ -756,6 +767,13 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
               </tbody>
             </table>
           </div>
+          <TablePagination
+            totalItems={filteredBills.length}
+            page={page}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+          />
         </div>
       </div>
 

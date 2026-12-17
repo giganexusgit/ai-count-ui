@@ -1,6 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, Search, X, Trash2, Pencil } from 'lucide-react';
+import {
+  Plus,
+  Search,
+  X,
+  Pencil,
+  AlertTriangle,
+  ArrowDownLeft,
+  ArrowUpRight,
+  SlidersHorizontal,
+  Download,
+  Upload,
+} from 'lucide-react';
+import { exportToCsv } from '../../utils/csv';
+import { CsvImportModal } from '../common/CsvImportModal';
+import { TablePagination, paginateItems } from '../common/TablePagination';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
+import { useAccounting } from '../../context/AccountingContext';
 import {
   fetchCategories,
   createCategory,
@@ -19,31 +34,77 @@ import {
   updateAccount,
   deleteAccount,
 } from '../../features/accounts/accountsSlice';
+import {
+  fetchBrands,
+  createBrand,
+  updateBrand,
+  deleteBrand,
+} from '../../features/brands/brandsSlice';
+import {
+  fetchInventoryMovements,
+  recordStockIn,
+  recordStockOut,
+  recordStockAdjustment,
+} from '../../features/inventory/inventorySlice';
 import { formatINR } from '../../utils/formatters';
 
 interface CatalogViewProps {
   navigate: (route: string) => void;
 }
 
-type CatalogTab = 'products' | 'categories' | 'accounts';
+type CatalogTab = 'products' | 'inventory' | 'brands' | 'categories' | 'accounts';
 
-const PRODUCT_UNITS = ['NOS', 'PCS', 'SET', 'KGS', 'MTR', 'HRS', 'MONTH', 'JOB', 'SUB'];
-const GST_RATES = ['0', '5', '12', '18', '28'];
+const PRODUCT_UNITS = ['Pieces', 'NOS', 'PCS', 'SET', 'KGS', 'MTR', 'HRS', 'MONTH', 'JOB', 'SUB'];
 const ACCOUNT_TYPES = ['ASSET', 'LIABILITY', 'EQUITY', 'REVENUE', 'EXPENSE'];
 const CATEGORY_TYPES = ['EXPENSE', 'INCOME'];
 
-const emptyProductForm = { name: '', hsn: '', unit: 'NOS', rate: '', gstRate: '18' };
+const emptyProductForm = {
+  name: '',
+  sku: '',
+  autoGenerateSku: true,
+  categoryId: '',
+  brandId: '',
+  salePrice: '',
+  purchasePrice: '',
+  unit: 'Pieces',
+  openingStock: '0',
+};
+const emptyBrandForm = { name: '', description: '' };
+const emptyStockForm = {
+  productId: '',
+  mode: 'STOCK_IN' as 'STOCK_IN' | 'STOCK_OUT' | 'ADJUSTMENT',
+  quantity: '',
+  targetStock: '',
+  notes: '',
+};
 const emptyCategoryForm = { name: '', type: 'EXPENSE' };
 const emptyAccountForm = { code: '', name: '', accountType: 'EXPENSE' };
 
 export const CatalogView: React.FC<CatalogViewProps> = () => {
   const dispatch = useAppDispatch();
+  const { currentOrg } = useAccounting();
+  const brandManagementEnabled = Boolean(currentOrg?.brandManagementEnabled);
+
   const productsState = useAppSelector((state) => state.products);
   const categoriesState = useAppSelector((state) => state.categories);
   const accountsState = useAppSelector((state) => state.accounts);
+  const brandsState = useAppSelector((state) => state.brands);
+  const inventoryState = useAppSelector((state) => state.inventory);
 
   const [activeTab, setActiveTab] = useState<CatalogTab>('products');
   const [searchQuery, setSearchQuery] = useState('');
+  const [filterCategoryId, setFilterCategoryId] = useState('');
+  const [filterBrandId, setFilterBrandId] = useState('');
+  const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [filterCategoryType, setFilterCategoryType] = useState('');
+  const [filterAccountType, setFilterAccountType] = useState('');
+  const [filterMovementType, setFilterMovementType] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [movementsPage, setMovementsPage] = useState(1);
+  const [movementsPageSize, setMovementsPageSize] = useState(10);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   // Product form state
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
@@ -51,6 +112,38 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
   const [productForm, setProductForm] = useState(emptyProductForm);
   const [productError, setProductError] = useState('');
   const [productSubmitting, setProductSubmitting] = useState(false);
+
+  // Brand form state
+  const [isBrandModalOpen, setIsBrandModalOpen] = useState(false);
+  const [editBrandId, setEditBrandId] = useState<string | null>(null);
+  const [brandForm, setBrandForm] = useState(emptyBrandForm);
+  const [brandError, setBrandError] = useState('');
+  const [brandSubmitting, setBrandSubmitting] = useState(false);
+
+  // Stock transaction modal state
+  const [isStockModalOpen, setIsStockModalOpen] = useState(false);
+  const [stockForm, setStockForm] = useState(emptyStockForm);
+  const [stockError, setStockError] = useState('');
+  const [stockSubmitting, setStockSubmitting] = useState(false);
+  const [isImportProductsOpen, setIsImportProductsOpen] = useState(false);
+
+  const handleExportProducts = () => {
+    exportToCsv(
+      'products.csv',
+      ['Name', 'SKU', 'Category', ...(brandManagementEnabled ? ['Brand'] : []), 'Unit', 'Sale Price', 'Purchase Price', 'Opening Stock', 'Current Stock'],
+      productsState.items.map((p) => [
+        p.name,
+        p.sku ?? '',
+        p.category?.name ?? '',
+        ...(brandManagementEnabled ? [p.brand?.name ?? ''] : []),
+        p.unit || 'Pieces',
+        p.salePrice ?? p.rate ?? 0,
+        p.purchasePrice ?? '',
+        p.openingStock ?? 0,
+        p.currentStock ?? 0,
+      ]),
+    );
+  };
 
   // Category form state
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
@@ -82,6 +175,22 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
     dispatch(fetchAccounts());
   }, [activeOrganizationId, dispatch]);
 
+  useEffect(() => {
+    if (!activeOrganizationId || !brandManagementEnabled) return;
+    dispatch(fetchBrands());
+  }, [activeOrganizationId, brandManagementEnabled, dispatch]);
+
+  useEffect(() => {
+    if (!activeOrganizationId || activeTab !== 'inventory') return;
+    dispatch(fetchInventoryMovements());
+  }, [activeOrganizationId, activeTab, dispatch]);
+
+  useEffect(() => {
+    if (!brandManagementEnabled && activeTab === 'brands') {
+      setActiveTab('products');
+    }
+  }, [brandManagementEnabled, activeTab]);
+
   const setProductField = (field: keyof typeof emptyProductForm) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
       setProductForm((prev) => ({ ...prev, [field]: e.target.value }));
@@ -103,14 +212,18 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
     setIsProductModalOpen(true);
   };
 
-  const openEditProduct = (p: { id: string; name: string; hsn?: string; unit: string; rate: number; gstRate: number }) => {
+  const openEditProduct = (p: (typeof productsState.items)[number]) => {
     setEditProductId(p.id);
     setProductForm({
       name: p.name,
-      hsn: p.hsn ?? '',
-      unit: p.unit,
-      rate: String(p.rate ?? 0),
-      gstRate: String(p.gstRate ?? 0),
+      sku: p.sku ?? '',
+      autoGenerateSku: false,
+      categoryId: p.categoryId ?? '',
+      brandId: p.brandId ?? '',
+      salePrice: String(p.salePrice ?? p.rate ?? 0),
+      purchasePrice: p.purchasePrice != null ? String(p.purchasePrice) : '',
+      unit: p.unit || 'Pieces',
+      openingStock: String(p.openingStock ?? 0),
     });
     setProductError('');
     setIsProductModalOpen(true);
@@ -119,17 +232,27 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
   const handleProductSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!productForm.name.trim()) {
-      setProductError('Product / service name is required.');
+      setProductError('Product name is required.');
+      return;
+    }
+    if (productForm.salePrice === '' || Number.isNaN(Number(productForm.salePrice))) {
+      setProductError('Sale price is required.');
       return;
     }
     setProductSubmitting(true);
     setProductError('');
+    const salePriceNum = parseFloat(productForm.salePrice) || 0;
     const payload = {
       name: productForm.name.trim(),
-      hsn: productForm.hsn.trim() || undefined,
-      unit: productForm.unit,
-      rate: parseFloat(productForm.rate) || 0,
-      gstRate: parseFloat(productForm.gstRate) || 0,
+      sku: productForm.sku.trim() || undefined,
+      autoGenerateSku: !editProductId && !productForm.sku.trim() ? productForm.autoGenerateSku : undefined,
+      categoryId: productForm.categoryId || undefined,
+      brandId: brandManagementEnabled && productForm.brandId ? productForm.brandId : undefined,
+      salePrice: salePriceNum,
+      rate: salePriceNum,
+      purchasePrice: productForm.purchasePrice ? parseFloat(productForm.purchasePrice) : undefined,
+      unit: productForm.unit || 'Pieces',
+      ...(editProductId ? {} : { openingStock: parseFloat(productForm.openingStock) || 0 }),
     };
     try {
       if (editProductId) {
@@ -148,7 +271,7 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
   };
 
   const handleDeleteProduct = async (id: string) => {
-    if (!window.confirm('Delete this product / service record?')) return;
+    if (!window.confirm('Delete this product record?')) return;
     setDeletingId(id);
     try {
       await dispatch(deleteProduct(id)).unwrap();
@@ -156,6 +279,131 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
       window.alert(err instanceof Error ? err.message : 'Failed to delete product.');
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  /* -------------------------- BRANDS -------------------------- */
+
+  const openAddBrand = () => {
+    setBrandForm(emptyBrandForm);
+    setEditBrandId(null);
+    setBrandError('');
+    setIsBrandModalOpen(true);
+  };
+
+  const openEditBrand = (b: (typeof brandsState.items)[number]) => {
+    setEditBrandId(b.id);
+    setBrandForm({ name: b.name, description: b.description ?? '' });
+    setBrandError('');
+    setIsBrandModalOpen(true);
+  };
+
+  const handleBrandSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!brandForm.name.trim()) {
+      setBrandError('Brand name is required.');
+      return;
+    }
+    setBrandSubmitting(true);
+    setBrandError('');
+    const payload = {
+      name: brandForm.name.trim(),
+      description: brandForm.description.trim() || undefined,
+    };
+    try {
+      if (editBrandId) {
+        await dispatch(updateBrand({ id: editBrandId, payload })).unwrap();
+      } else {
+        await dispatch(createBrand(payload)).unwrap();
+      }
+      setIsBrandModalOpen(false);
+      setEditBrandId(null);
+      setBrandForm(emptyBrandForm);
+    } catch (err) {
+      setBrandError(err instanceof Error ? err.message : 'Failed to save brand.');
+    } finally {
+      setBrandSubmitting(false);
+    }
+  };
+
+  const handleDeleteBrand = async (id: string) => {
+    if (!window.confirm('Delete this brand? Products linked to this brand will be kept.')) return;
+    setDeletingId(id);
+    try {
+      await dispatch(deleteBrand(id)).unwrap();
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Failed to delete brand.');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  /* ------------------------- INVENTORY ------------------------ */
+
+  const openStockModal = (
+    productId: string,
+    mode: 'STOCK_IN' | 'STOCK_OUT' | 'ADJUSTMENT' = 'STOCK_IN',
+  ) => {
+    const targetProduct = productsState.items.find((p) => p.id === productId);
+    setStockForm({
+      productId,
+      mode,
+      quantity: '',
+      targetStock: targetProduct ? String(targetProduct.currentStock ?? 0) : '',
+      notes: '',
+    });
+    setStockError('');
+    setIsStockModalOpen(true);
+  };
+
+  const handleStockSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!stockForm.productId) {
+      setStockError('Select a product.');
+      return;
+    }
+    setStockSubmitting(true);
+    setStockError('');
+    try {
+      if (stockForm.mode === 'STOCK_IN') {
+        const qty = parseFloat(stockForm.quantity);
+        if (!qty || qty <= 0) throw new Error('Quantity must be greater than 0.');
+        await dispatch(
+          recordStockIn({
+            productId: stockForm.productId,
+            quantity: qty,
+            notes: stockForm.notes.trim() || undefined,
+          }),
+        ).unwrap();
+      } else if (stockForm.mode === 'STOCK_OUT') {
+        const qty = parseFloat(stockForm.quantity);
+        if (!qty || qty <= 0) throw new Error('Quantity must be greater than 0.');
+        await dispatch(
+          recordStockOut({
+            productId: stockForm.productId,
+            quantity: qty,
+            notes: stockForm.notes.trim() || undefined,
+          }),
+        ).unwrap();
+      } else {
+        const target = parseFloat(stockForm.targetStock);
+        if (Number.isNaN(target) || target < 0) {
+          throw new Error('Target stock must be 0 or greater.');
+        }
+        await dispatch(
+          recordStockAdjustment({
+            productId: stockForm.productId,
+            targetStock: target,
+            notes: stockForm.notes.trim() || undefined,
+          }),
+        ).unwrap();
+      }
+      setIsStockModalOpen(false);
+      setStockForm(emptyStockForm);
+    } catch (err) {
+      setStockError(err instanceof Error ? err.message : 'Stock update failed.');
+    } finally {
+      setStockSubmitting(false);
     }
   };
 
@@ -272,50 +520,173 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
   /* ------------------------- RENDER ------------------------- */
 
   const q = searchQuery.toLowerCase();
-  const filteredProducts = productsState.items.filter(
-    (p) => !q || p.name.toLowerCase().includes(q) || (p.hsn ?? '').toLowerCase().includes(q),
+  const filteredProducts = productsState.items.filter((p) => {
+    const matchesSearch =
+      !q ||
+      p.name.toLowerCase().includes(q) ||
+      (p.sku ?? '').toLowerCase().includes(q) ||
+      (p.hsn ?? '').toLowerCase().includes(q);
+    const matchesCat = !filterCategoryId || p.categoryId === filterCategoryId;
+    const matchesBrand = !filterBrandId || p.brandId === filterBrandId;
+    const matchesLowStock =
+      !lowStockOnly || Number(p.currentStock ?? 0) <= Number(p.lowStockThreshold ?? 5);
+    return matchesSearch && matchesCat && matchesBrand && matchesLowStock;
+  });
+  const lowStockCount = productsState.items.filter(
+    (p) => Number(p.currentStock ?? 0) <= Number(p.lowStockThreshold ?? 5),
+  ).length;
+  const filteredBrands = brandsState.items.filter(
+    (b) => !q || b.name.toLowerCase().includes(q) || (b.description ?? '').toLowerCase().includes(q),
   );
   const filteredCategories = categoriesState.list.filter(
-    (c) => !q || c.name.toLowerCase().includes(q) || (c.type ?? '').toLowerCase().includes(q),
+    (c) =>
+      (!q || c.name.toLowerCase().includes(q) || (c.type ?? '').toLowerCase().includes(q)) &&
+      (!filterCategoryType || (c.type ?? '').toUpperCase() === filterCategoryType),
   );
   const filteredAccounts = accountsState.items.filter(
     (a: any) =>
-      !q || (a.name ?? '').toLowerCase().includes(q) || (a.code ?? '').toLowerCase().includes(q),
+      (!q || (a.name ?? '').toLowerCase().includes(q) || (a.code ?? '').toLowerCase().includes(q)) &&
+      (!filterAccountType || (a.accountType ?? '').toUpperCase() === filterAccountType),
+  );
+  const filteredMovements = inventoryState.movements.filter(
+    (m) => !filterMovementType || m.movementType === filterMovementType,
   );
 
+  const paginatedProducts = paginateItems(filteredProducts, page, pageSize);
+  const paginatedBrands = paginateItems(filteredBrands, page, pageSize);
+  const paginatedCategories = paginateItems(filteredCategories, page, pageSize);
+  const paginatedAccounts = paginateItems(filteredAccounts, page, pageSize);
+  const paginatedMovements = paginateItems(filteredMovements, movementsPage, movementsPageSize);
+
+  const currentPageIds =
+    activeTab === 'products'
+      ? paginatedProducts.map((p) => p.id)
+      : activeTab === 'brands'
+        ? paginatedBrands.map((b) => b.id)
+        : activeTab === 'categories'
+          ? paginatedCategories.map((c) => c.id)
+          : activeTab === 'accounts'
+            ? paginatedAccounts.map((a: any) => a.id)
+            : [];
+
+  const allPageSelected =
+    currentPageIds.length > 0 && currentPageIds.every((id) => selectedIds.includes(id));
+
+  const toggleSelectAllPage = () => {
+    if (allPageSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !currentPageIds.includes(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...currentPageIds])));
+    }
+  };
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0 || bulkDeleting) return;
+    if (!window.confirm(`Delete ${selectedIds.length} selected item(s)?`)) return;
+    setBulkDeleting(true);
+    try {
+      for (const id of selectedIds) {
+        if (activeTab === 'products') await dispatch(deleteProduct(id)).unwrap();
+        else if (activeTab === 'brands') await dispatch(deleteBrand(id)).unwrap();
+        else if (activeTab === 'categories') await dispatch(deleteCategory(id)).unwrap();
+        else if (activeTab === 'accounts') await dispatch(deleteAccount(id)).unwrap();
+      }
+      setSelectedIds([]);
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Failed to delete one or more selected items.');
+    } finally {
+      setBulkDeleting(false);
+    }
+  };
+
   const tabs: { id: CatalogTab; label: string; count: number }[] = [
-    { id: 'products', label: 'Products & Services', count: productsState.items.length },
+    { id: 'products', label: 'Products', count: productsState.items.length },
+    { id: 'inventory', label: 'Inventory', count: lowStockCount },
+    ...(brandManagementEnabled
+      ? [{ id: 'brands' as const, label: 'Brands', count: brandsState.items.length }]
+      : []),
     { id: 'categories', label: 'Categories', count: categoriesState.list.length },
     { id: 'accounts', label: 'Ledger Accounts', count: accountsState.items.length },
   ];
 
-  const renderProductRow = (p: (typeof productsState.items)[number]) => (
-    <tr key={p.id} className="hover:bg-slate-50 transition-colors">
-      <td className="font-semibold text-slate-950 text-xs">{p.name}</td>
-      <td className="font-mono text-xs text-slate-600">{p.hsn ?? '—'}</td>
-      <td className="text-xs font-mono text-slate-600">{p.unit}</td>
-      <td className="text-right font-mono text-slate-900 text-xs">{formatINR(p.rate ?? 0, false)}</td>
-      <td className="text-center text-xs font-mono">{p.gstRate ?? 0}%</td>
-      <td className="text-right whitespace-nowrap">
-        <button
-          onClick={() => openEditProduct(p)}
-          className="text-[11px] font-semibold text-slate-900 hover:underline mr-3 inline-flex items-center gap-1"
-        >
-          <Pencil size={11} /> Edit
-        </button>
-        <button
-          onClick={() => handleDeleteProduct(p.id)}
-          disabled={deletingId === p.id}
-          className="text-[11px] font-semibold text-red-600 hover:underline disabled:opacity-50"
-        >
-          {deletingId === p.id ? 'Deleting…' : 'Delete'}
-        </button>
-      </td>
-    </tr>
-  );
+  const renderProductRow = (p: (typeof productsState.items)[number]) => {
+    const isLow = Number(p.currentStock ?? 0) <= Number(p.lowStockThreshold ?? 5);
+    return (
+      <tr key={p.id} className="hover:bg-slate-50 transition-colors">
+        <td className="text-center">
+          <input
+            type="checkbox"
+            checked={selectedIds.includes(p.id)}
+            onChange={() => toggleSelectOne(p.id)}
+            aria-label={`Select ${p.name}`}
+          />
+        </td>
+        <td className="text-xs">
+          <div className="font-semibold text-slate-950">{p.name}</div>
+          {p.sku && <div className="text-[11px] font-mono text-slate-500">{p.sku}</div>}
+        </td>
+        <td className="text-xs text-slate-600">{p.category?.name ?? '—'}</td>
+        {brandManagementEnabled && (
+          <td className="text-xs text-slate-600">{p.brand?.name ?? '—'}</td>
+        )}
+        <td className="text-xs font-mono text-slate-600">{p.unit || 'Pieces'}</td>
+        <td className="text-right font-mono text-slate-900 text-xs">
+          {formatINR(p.salePrice ?? p.rate ?? 0, false)}
+        </td>
+        <td className="text-right font-mono text-slate-600 text-xs">
+          {p.purchasePrice != null ? formatINR(p.purchasePrice, false) : '—'}
+        </td>
+        <td className="text-right font-mono text-xs">
+          <span className={isLow ? 'text-amber-700 font-bold' : 'text-slate-900'}>
+            {Number(p.currentStock ?? 0)}
+          </span>
+          {isLow && (
+            <span className="ml-1.5 inline-flex items-center px-1.5 py-0.5 text-[10px] font-semibold bg-amber-100 text-amber-800 rounded-xs">
+              Low
+            </span>
+          )}
+        </td>
+        <td className="text-right whitespace-nowrap">
+          <button
+            onClick={() => openStockModal(p.id, 'STOCK_IN')}
+            className="text-[11px] font-semibold text-emerald-700 hover:underline mr-3"
+          >
+            Stock
+          </button>
+          <button
+            onClick={() => openEditProduct(p)}
+            className="text-[11px] font-semibold text-slate-900 hover:underline mr-3 inline-flex items-center gap-1"
+          >
+            <Pencil size={11} /> Edit
+          </button>
+          <button
+            onClick={() => handleDeleteProduct(p.id)}
+            disabled={deletingId === p.id}
+            className="text-[11px] font-semibold text-red-600 hover:underline disabled:opacity-50"
+          >
+            {deletingId === p.id ? 'Deleting…' : 'Delete'}
+          </button>
+        </td>
+      </tr>
+    );
+  };
 
   const renderCategoryRow = (c: (typeof categoriesState.list)[number]) => (
     <tr key={c.id} className="hover:bg-slate-50 transition-colors">
+      <td className="text-center">
+        <input
+          type="checkbox"
+          checked={selectedIds.includes(c.id)}
+          onChange={() => toggleSelectOne(c.id)}
+          aria-label={`Select ${c.name}`}
+        />
+      </td>
       <td className="font-semibold text-slate-950 text-xs">{c.name}</td>
       <td className="text-xs font-mono text-slate-600">{c.type}</td>
       <td className="text-xs font-mono text-slate-400">
@@ -341,6 +712,14 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
 
   const renderAccountRow = (a: any) => (
     <tr key={a.id} className="hover:bg-slate-50 transition-colors">
+      <td className="text-center">
+        <input
+          type="checkbox"
+          checked={selectedIds.includes(a.id)}
+          onChange={() => toggleSelectOne(a.id)}
+          aria-label={`Select ${a.name}`}
+        />
+      </td>
       <td className="font-mono text-xs text-slate-600">{a.code}</td>
       <td className="font-semibold text-slate-950 text-xs">{a.name}</td>
       <td className="text-xs font-mono text-slate-600">{a.accountType}</td>
@@ -401,7 +780,11 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
           {tabs.map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => {
+                setActiveTab(tab.id);
+                setPage(1);
+                setSelectedIds([]);
+              }}
               className={`px-3 py-1.5 text-xs font-mono rounded-xs transition-colors whitespace-nowrap ${
                 activeTab === tab.id
                   ? 'bg-slate-900 text-white font-bold'
@@ -413,79 +796,542 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
           ))}
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex-1 relative max-w-md">
-            <Search size={15} className="absolute left-3 top-2.5 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search by name, code, HSN..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 text-xs border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
-            />
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 flex-wrap">
+          <div className="flex flex-wrap items-center gap-2 flex-1">
+            <div className="relative flex-1 min-w-[200px] max-w-sm">
+              <Search size={15} className="absolute left-3 top-2.5 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Search by name, SKU, code..."
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setPage(1);
+                }}
+                className="w-full pl-9 pr-4 py-2 text-xs border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
+              />
+            </div>
+
+            {activeTab === 'categories' && (
+              <select
+                value={filterCategoryType}
+                onChange={(e) => {
+                  setFilterCategoryType(e.target.value);
+                  setPage(1);
+                }}
+                className="text-xs px-3 py-2 border border-slate-300 rounded-xs bg-white focus:outline-none focus:border-slate-900"
+              >
+                <option value="">All Types</option>
+                {CATEGORY_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {activeTab === 'accounts' && (
+              <select
+                value={filterAccountType}
+                onChange={(e) => {
+                  setFilterAccountType(e.target.value);
+                  setPage(1);
+                }}
+                className="text-xs px-3 py-2 border border-slate-300 rounded-xs bg-white focus:outline-none focus:border-slate-900"
+              >
+                <option value="">All Account Types</option>
+                {ACCOUNT_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {activeTab === 'products' && (
+              <>
+                <select
+                  value={filterCategoryId}
+                  onChange={(e) => setFilterCategoryId(e.target.value)}
+                  className="text-xs px-3 py-2 border border-slate-300 rounded-xs bg-white focus:outline-none focus:border-slate-900"
+                >
+                  <option value="">All Categories</option>
+                  {categoriesState.list.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+
+                {brandManagementEnabled && (
+                  <select
+                    value={filterBrandId}
+                    onChange={(e) => setFilterBrandId(e.target.value)}
+                    className="text-xs px-3 py-2 border border-slate-300 rounded-xs bg-white focus:outline-none focus:border-slate-900"
+                  >
+                    <option value="">All Brands</option>
+                    {brandsState.items.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 px-2.5 py-2 border border-slate-200 rounded-xs cursor-pointer bg-slate-50">
+                  <input
+                    type="checkbox"
+                    checked={lowStockOnly}
+                    onChange={(e) => setLowStockOnly(e.target.checked)}
+                  />
+                  <span>Low Stock Only</span>
+                </label>
+              </>
+            )}
           </div>
 
-          <button
-            onClick={
-              activeTab === 'products'
-                ? openAddProduct
-                : activeTab === 'categories'
-                  ? openAddCategory
-                  : openAddAccount
-            }
-            id={`add-${activeTab}-btn`}
-            className="bg-slate-950 hover:bg-slate-800 text-white text-xs font-semibold px-4 py-2 rounded-xs flex items-center gap-2 transition-colors"
-          >
-            <Plus size={14} />
-            <span>
-              {activeTab === 'products'
-                ? 'Add Product / Service'
-                : activeTab === 'categories'
-                  ? 'Add Category'
-                  : 'Add Ledger Account'}
-            </span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {activeTab === 'categories' && (
+              <select
+                value={filterCategoryType}
+                onChange={(e) => {
+                  setFilterCategoryType(e.target.value);
+                  setPage(1);
+                }}
+                className="text-xs px-3 py-2 border border-slate-300 rounded-xs bg-white focus:outline-none focus:border-slate-900"
+              >
+                <option value="">All Types</option>
+                {CATEGORY_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {activeTab === 'accounts' && (
+              <select
+                value={filterAccountType}
+                onChange={(e) => {
+                  setFilterAccountType(e.target.value);
+                  setPage(1);
+                }}
+                className="text-xs px-3 py-2 border border-slate-300 rounded-xs bg-white focus:outline-none focus:border-slate-900"
+              >
+                <option value="">All Account Types</option>
+                {ACCOUNT_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {selectedIds.length > 0 && activeTab !== 'inventory' && (
+              <div className="flex items-center gap-2 mr-1">
+                <button
+                  type="button"
+                  onClick={handleBulkDelete}
+                  disabled={bulkDeleting}
+                  className="bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-xs font-semibold px-3 py-2 rounded-xs transition-colors"
+                >
+                  {bulkDeleting ? 'Deleting…' : `Delete Selected (${selectedIds.length})`}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds([])}
+                  className="text-xs text-slate-500 hover:text-slate-900 underline"
+                >
+                  Clear
+                </button>
+              </div>
+            )}
+
+            {activeTab === 'products' && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleExportProducts}
+                  disabled={productsState.items.length === 0}
+                  className="border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50 text-slate-800 text-xs font-semibold px-3 py-2 rounded-xs flex items-center gap-1.5 transition-colors"
+                >
+                  <Download size={14} />
+                  <span>Export CSV</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsImportProductsOpen(true)}
+                  className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold px-3 py-2 rounded-xs flex items-center gap-1.5 transition-colors"
+                >
+                  <Upload size={14} />
+                  <span>Import CSV</span>
+                </button>
+              </>
+            )}
+            <button
+              onClick={() => {
+                if (activeTab === 'products') openAddProduct();
+                else if (activeTab === 'inventory')
+                  openStockModal(productsState.items[0]?.id || '', 'STOCK_IN');
+                else if (activeTab === 'brands') openAddBrand();
+                else if (activeTab === 'categories') openAddCategory();
+                else openAddAccount();
+              }}
+              id={`add-${activeTab}-btn`}
+              className="bg-slate-950 hover:bg-slate-800 text-white text-xs font-semibold px-4 py-2 rounded-xs flex items-center gap-2 transition-colors"
+            >
+              <Plus size={14} />
+              <span>
+                {activeTab === 'products'
+                  ? 'Add Product'
+                  : activeTab === 'inventory'
+                    ? 'Record Stock Movement'
+                    : activeTab === 'brands'
+                      ? 'Add Brand'
+                      : activeTab === 'categories'
+                        ? 'Add Category'
+                        : 'Add Ledger Account'}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Products table */}
       {activeTab === 'products' && (
         <>
-          {renderErrorBanner(productsState.error, () => dispatch(fetchProducts()))}
+          {renderErrorBanner(productsState.error, () => dispatch(fetchProducts({ force: true })))}
           <div className="bg-white border border-slate-200 rounded-xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left swiss-table border-collapse">
                 <thead>
                   <tr>
-                    <th>Item Name</th>
-                    <th className="w-24">HSN/SAC</th>
+                    <th className="w-10 text-center">
+                      <input
+                        type="checkbox"
+                        checked={allPageSelected}
+                        onChange={toggleSelectAllPage}
+                        aria-label="Select all products on page"
+                      />
+                    </th>
+                    <th>Product / SKU</th>
+                    <th>Category</th>
+                    {brandManagementEnabled && <th>Brand</th>}
                     <th className="w-20">Unit</th>
-                    <th className="text-right w-32">Default Rate</th>
-                    <th className="text-center w-20">GST</th>
-                    <th className="text-right w-36">Actions</th>
+                    <th className="text-right w-28">Sale Price</th>
+                    <th className="text-right w-28">Purchase Price</th>
+                    <th className="text-right w-28">Stock</th>
+                    <th className="text-right w-44">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {productsState.loading && productsState.items.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="py-8 text-center text-xs text-slate-500 font-mono">
+                      <td
+                        colSpan={brandManagementEnabled ? 8 : 7}
+                        className="py-8 text-center text-xs text-slate-500 font-mono"
+                      >
                         Loading products from server…
                       </td>
                     </tr>
                   )}
                   {!productsState.loading && filteredProducts.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="py-8 text-center text-xs text-slate-500 font-mono">
-                        No products found. Use “Add Product / Service” to create the first record.
+                      <td
+                        colSpan={brandManagementEnabled ? 8 : 7}
+                        className="py-8 text-center text-xs text-slate-500 font-mono"
+                      >
+                        No products found. Use “Add Product” to create the first record.
                       </td>
                     </tr>
                   )}
-                  {filteredProducts.map(renderProductRow)}
+                  {paginatedProducts.map(renderProductRow)}
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              totalItems={filteredProducts.length}
+              page={page}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+            />
           </div>
         </>
+      )}
+
+      {/* Inventory Tab */}
+      {activeTab === 'inventory' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-white border border-slate-200 rounded-xs p-4">
+              <div className="text-[11px] font-mono uppercase text-slate-500">Tracked Products</div>
+              <div className="text-xl font-bold text-slate-950 font-mono mt-1">
+                {productsState.items.length}
+              </div>
+            </div>
+            <div className="bg-white border border-slate-200 rounded-xs p-4">
+              <div className="text-[11px] font-mono uppercase text-slate-500 flex items-center gap-1.5">
+                <AlertTriangle size={12} className="text-amber-600" />
+                <span>Low Stock Alerts</span>
+              </div>
+              <div className="text-xl font-bold text-amber-700 font-mono mt-1">
+                {lowStockCount}
+              </div>
+            </div>
+            <div className="bg-white border border-slate-200 rounded-xs p-4">
+              <div className="text-[11px] font-mono uppercase text-slate-500">Total Stock Units</div>
+              <div className="text-xl font-bold text-slate-950 font-mono mt-1">
+                {productsState.items.reduce((acc, p) => acc + Number(p.currentStock ?? 0), 0)}
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-xs overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="text-xs font-bold uppercase font-mono text-slate-800">
+                Current Stock Levels
+              </h3>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left swiss-table border-collapse">
+                <thead>
+                  <tr>
+                    <th>Product</th>
+                    <th>SKU</th>
+                    <th className="text-right w-28">Opening</th>
+                    <th className="text-right w-28">Current</th>
+                    <th className="text-right w-28">Alert At</th>
+                    <th className="text-right w-56">Quick Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paginatedProducts.map((p) => {
+                    const isLow = Number(p.currentStock ?? 0) <= Number(p.lowStockThreshold ?? 5);
+                    return (
+                      <tr key={p.id} className="hover:bg-slate-50">
+                        <td className="text-xs font-semibold text-slate-950">{p.name}</td>
+                        <td className="text-xs font-mono text-slate-500">{p.sku ?? '—'}</td>
+                        <td className="text-right text-xs font-mono text-slate-600">
+                          {Number(p.openingStock ?? 0)}
+                        </td>
+                        <td className="text-right text-xs font-mono font-bold">
+                          <span className={isLow ? 'text-amber-700' : 'text-slate-950'}>
+                            {Number(p.currentStock ?? 0)} {p.unit || 'Pieces'}
+                          </span>
+                        </td>
+                        <td className="text-right text-xs font-mono text-slate-500">
+                          {Number(p.lowStockThreshold ?? 5)}
+                        </td>
+                        <td className="text-right whitespace-nowrap space-x-2">
+                          <button
+                            onClick={() => openStockModal(p.id, 'STOCK_IN')}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:underline"
+                          >
+                            <ArrowDownLeft size={11} /> In
+                          </button>
+                          <button
+                            onClick={() => openStockModal(p.id, 'STOCK_OUT')}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-600 hover:underline"
+                          >
+                            <ArrowUpRight size={11} /> Out
+                          </button>
+                          <button
+                            onClick={() => openStockModal(p.id, 'ADJUSTMENT')}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 hover:underline"
+                          >
+                            <SlidersHorizontal size={11} /> Adjust
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {filteredProducts.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="py-6 text-center text-xs text-slate-500 font-mono">
+                        No products available.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <TablePagination
+              totalItems={filteredProducts.length}
+              page={page}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+            />
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-xs overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-xs font-bold uppercase font-mono text-slate-800">
+                Stock Movement History
+              </h3>
+              <div className="flex items-center gap-2">
+                <select
+                  value={filterMovementType}
+                  onChange={(e) => {
+                    setFilterMovementType(e.target.value);
+                    setMovementsPage(1);
+                  }}
+                  className="text-xs px-2.5 py-1 border border-slate-300 rounded-xs bg-white focus:outline-none focus:border-slate-900"
+                >
+                  <option value="">All Movement Types</option>
+                  {['OPENING', 'STOCK_IN', 'STOCK_OUT', 'ADJUSTMENT', 'SALE_INVOICE', 'SALE_RETURN', 'PURCHASE_BILL', 'PURCHASE_RETURN'].map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  onClick={() => dispatch(fetchInventoryMovements({ force: true }))}
+                  className="text-[11px] font-mono text-slate-600 hover:text-slate-950 underline"
+                >
+                  Refresh
+                </button>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left swiss-table border-collapse">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Product</th>
+                    <th>Type</th>
+                    <th className="text-right w-24">Change</th>
+                    <th className="text-right w-24">Balance</th>
+                    <th>Notes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paginatedMovements.map((m) => (
+                    <tr key={m.id} className="hover:bg-slate-50">
+                      <td className="text-xs font-mono text-slate-500">
+                        {new Date(m.createdAt).toLocaleString()}
+                      </td>
+                      <td className="text-xs font-semibold text-slate-900">
+                        {m.product?.name ??
+                          productsState.items.find((p) => p.id === m.productId)?.name ??
+                          m.productId}
+                      </td>
+                      <td className="text-xs font-mono">{m.movementType}</td>
+                      <td
+                        className={`text-right text-xs font-mono font-semibold ${
+                          m.quantityChange >= 0 ? 'text-emerald-700' : 'text-red-600'
+                        }`}
+                      >
+                        {m.quantityChange >= 0 ? `+${m.quantityChange}` : m.quantityChange}
+                      </td>
+                      <td className="text-right text-xs font-mono text-slate-900">
+                        {m.balanceAfter}
+                      </td>
+                      <td className="text-xs text-slate-600">{m.notes ?? '—'}</td>
+                    </tr>
+                  ))}
+                  {filteredMovements.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="py-6 text-center text-xs text-slate-500 font-mono">
+                        No stock movements recorded yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <TablePagination
+              totalItems={filteredMovements.length}
+              page={movementsPage}
+              pageSize={movementsPageSize}
+              onPageChange={setMovementsPage}
+              onPageSizeChange={setMovementsPageSize}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Brands Tab (only when Brand Management module is enabled) */}
+      {activeTab === 'brands' && brandManagementEnabled && (
+        <div className="bg-white border border-slate-200 rounded-xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left swiss-table border-collapse">
+              <thead>
+                <tr>
+                  <th className="w-10 text-center">
+                    <input
+                      type="checkbox"
+                      checked={allPageSelected}
+                      onChange={toggleSelectAllPage}
+                      aria-label="Select all brands on page"
+                    />
+                  </th>
+                  <th>Brand Name</th>
+                  <th>Description</th>
+                  <th className="text-center w-24">Status</th>
+                  <th className="text-right w-36">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {paginatedBrands.map((b) => (
+                  <tr key={b.id} className="hover:bg-slate-50">
+                    <td className="text-center">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(b.id)}
+                        onChange={() => toggleSelectOne(b.id)}
+                        aria-label={`Select ${b.name}`}
+                      />
+                    </td>
+                    <td className="text-xs font-semibold text-slate-950">{b.name}</td>
+                    <td className="text-xs text-slate-600">{b.description || '—'}</td>
+                    <td className="text-center">
+                      <span
+                        className={`px-2 py-0.5 text-[10px] font-mono rounded-xs ${
+                          b.isActive
+                            ? 'bg-emerald-100 text-emerald-900'
+                            : 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        {b.isActive ? 'ACTIVE' : 'INACTIVE'}
+                      </span>
+                    </td>
+                    <td className="text-right whitespace-nowrap">
+                      <button
+                        onClick={() => openEditBrand(b)}
+                        className="text-[11px] font-semibold text-slate-900 hover:underline mr-3 inline-flex items-center gap-1"
+                      >
+                        <Pencil size={11} /> Edit
+                      </button>
+                      <button
+                        onClick={() => handleDeleteBrand(b.id)}
+                        disabled={deletingId === b.id}
+                        className="text-[11px] font-semibold text-red-600 hover:underline disabled:opacity-50"
+                      >
+                        {deletingId === b.id ? 'Deleting…' : 'Delete'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {filteredBrands.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="py-8 text-center text-xs text-slate-500 font-mono">
+                      No brands found. Use “Add Brand” to create one.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <TablePagination
+            totalItems={filteredBrands.length}
+            page={page}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+          />
+        </div>
       )}
 
       {/* Categories table */}
@@ -499,6 +1345,14 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
               <table className="w-full text-left swiss-table border-collapse">
                 <thead>
                   <tr>
+                    <th className="w-10 text-center">
+                      <input
+                        type="checkbox"
+                        checked={allPageSelected}
+                        onChange={toggleSelectAllPage}
+                        aria-label="Select all categories on page"
+                      />
+                    </th>
                     <th>Category Name</th>
                     <th className="w-32">Type</th>
                     <th className="w-32">Created</th>
@@ -520,10 +1374,17 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
                       </td>
                     </tr>
                   )}
-                  {filteredCategories.map(renderCategoryRow)}
+                  {paginatedCategories.map(renderCategoryRow)}
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              totalItems={filteredCategories.length}
+              page={page}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+            />
           </div>
         </>
       )}
@@ -537,6 +1398,14 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
               <table className="w-full text-left swiss-table border-collapse">
                 <thead>
                   <tr>
+                    <th className="w-10 text-center">
+                      <input
+                        type="checkbox"
+                        checked={allPageSelected}
+                        onChange={toggleSelectAllPage}
+                        aria-label="Select all accounts on page"
+                      />
+                    </th>
                     <th className="w-28">Code</th>
                     <th>Account Name</th>
                     <th className="w-32">Type</th>
@@ -559,10 +1428,17 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
                       </td>
                     </tr>
                   )}
-                  {filteredAccounts.map(renderAccountRow)}
+                  {paginatedAccounts.map(renderAccountRow)}
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              totalItems={filteredAccounts.length}
+              page={page}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={setPageSize}
+            />
           </div>
         </>
       )}
@@ -574,7 +1450,7 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
             <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-slate-950 tracking-tight">
-                  {editProductId ? 'Edit Product / Service' : 'Add Product / Service'}
+                  {editProductId ? 'Edit Product' : 'Add Product'}
                 </h3>
                 <p className="text-xs text-slate-500 font-mono">
                   {editProductId ? 'PATCH /products/{id}' : 'POST /products'}
@@ -594,7 +1470,7 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
                 </div>
               )}
               <div>
-                <label className="block font-medium text-slate-700 mb-1">Item Name *</label>
+                <label className="block font-medium text-slate-700 mb-1">Product Name *</label>
                 <input
                   type="text"
                   required
@@ -604,19 +1480,109 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
                   className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
                 />
               </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block font-medium text-slate-700">SKU / Product Code</label>
+                  {!editProductId && (
+                    <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={productForm.autoGenerateSku}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({
+                            ...prev,
+                            autoGenerateSku: e.target.checked,
+                          }))
+                        }
+                      />
+                      <span>Auto-generate</span>
+                    </label>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  placeholder={
+                    !editProductId && productForm.autoGenerateSku
+                      ? 'Auto-generated if left blank'
+                      : 'e.g. PRD-1001'
+                  }
+                  value={productForm.sku}
+                  onChange={(e) =>
+                    setProductForm((prev) => ({
+                      ...prev,
+                      sku: e.target.value.toUpperCase(),
+                    }))
+                  }
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono uppercase focus:outline-none focus:border-slate-900"
+                />
+              </div>
+
+              <div className={`grid gap-3 ${brandManagementEnabled ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Category</label>
+                  <select
+                    value={productForm.categoryId}
+                    onChange={setProductField('categoryId')}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900 bg-white"
+                  >
+                    <option value="">None</option>
+                    {categoriesState.list.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {brandManagementEnabled && (
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">Brand</label>
+                    <select
+                      value={productForm.brandId}
+                      onChange={setProductField('brandId')}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900 bg-white"
+                    >
+                      <option value="">None</option>
+                      {brandsState.items.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-medium text-slate-700 mb-1">HSN / SAC Code</label>
+                  <label className="block font-medium text-slate-700 mb-1">Sale Price (₹) *</label>
                   <input
-                    type="text"
-                    placeholder="8466"
-                    value={productForm.hsn}
-                    onChange={setProductField('hsn')}
+                    type="number"
+                    step="any"
+                    min="0"
+                    required
+                    value={productForm.salePrice}
+                    onChange={setProductField('salePrice')}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono focus:outline-none focus:border-slate-900"
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 mb-1">Unit *</label>
+                  <label className="block font-medium text-slate-700 mb-1">Purchase Price (₹)</label>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    placeholder="Optional"
+                    value={productForm.purchasePrice}
+                    onChange={setProductField('purchasePrice')}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono focus:outline-none focus:border-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Unit</label>
                   <select
                     value={productForm.unit}
                     onChange={setProductField('unit')}
@@ -629,35 +1595,21 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
                     ))}
                   </select>
                 </div>
+                {!editProductId && (
+                  <div>
+                    <label className="block font-medium text-slate-700 mb-1">Opening Stock</label>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      value={productForm.openingStock}
+                      onChange={setProductField('openingStock')}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono focus:outline-none focus:border-slate-900"
+                    />
+                  </div>
+                )}
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">Default Rate (₹) *</label>
-                  <input
-                    type="number"
-                    step="any"
-                    min="0"
-                    required
-                    value={productForm.rate}
-                    onChange={setProductField('rate')}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono focus:outline-none focus:border-slate-900"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">GST Rate</label>
-                  <select
-                    value={productForm.gstRate}
-                    onChange={setProductField('gstRate')}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900 bg-white font-mono"
-                  >
-                    {GST_RATES.map((r) => (
-                      <option key={r} value={r}>
-                        {r}%
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+
               <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
                 <button
                   type="button"
@@ -671,7 +1623,198 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
                   disabled={productSubmitting}
                   className="px-5 py-2 bg-slate-950 text-white hover:bg-slate-800 rounded-xs font-semibold disabled:opacity-50"
                 >
-                  {productSubmitting ? 'Saving…' : editProductId ? 'Update Record' : 'Save Record'}
+                  {productSubmitting ? 'Saving…' : editProductId ? 'Update Product' : 'Save Product'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Brand modal */}
+      {isBrandModalOpen && brandManagementEnabled && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-300 rounded-xs shadow-2xl w-full max-w-md">
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-950 tracking-tight">
+                {editBrandId ? 'Edit Brand' : 'Add Brand'}
+              </h3>
+              <button
+                onClick={() => setIsBrandModalOpen(false)}
+                className="p-1 rounded-xs hover:bg-slate-100 text-slate-400 hover:text-slate-700"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleBrandSubmit} className="p-6 space-y-4 text-xs">
+              {brandError && (
+                <div className="p-3 bg-red-50 text-red-700 border border-red-200 rounded-xs">
+                  {brandError}
+                </div>
+              )}
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Brand Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={brandForm.name}
+                  onChange={(e) => setBrandForm((prev) => ({ ...prev, name: e.target.value }))}
+                  placeholder="e.g. Bosch"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Description</label>
+                <input
+                  type="text"
+                  value={brandForm.description}
+                  onChange={(e) =>
+                    setBrandForm((prev) => ({ ...prev, description: e.target.value }))
+                  }
+                  placeholder="Optional"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
+                />
+              </div>
+              <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setIsBrandModalOpen(false)}
+                  className="px-4 py-2 border border-slate-300 text-slate-700 rounded-xs hover:bg-slate-50 font-medium"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={brandSubmitting}
+                  className="px-5 py-2 bg-slate-950 text-white hover:bg-slate-800 rounded-xs font-semibold disabled:opacity-50"
+                >
+                  {brandSubmitting ? 'Saving…' : editBrandId ? 'Update Brand' : 'Save Brand'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Stock Movement modal */}
+      {isStockModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-300 rounded-xs shadow-2xl w-full max-w-md">
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-950 tracking-tight">
+                Record Stock Movement
+              </h3>
+              <button
+                onClick={() => setIsStockModalOpen(false)}
+                className="p-1 rounded-xs hover:bg-slate-100 text-slate-400 hover:text-slate-700"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleStockSubmit} className="p-6 space-y-4 text-xs">
+              {stockError && (
+                <div className="p-3 bg-red-50 text-red-700 border border-red-200 rounded-xs">
+                  {stockError}
+                </div>
+              )}
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Product *</label>
+                <select
+                  required
+                  value={stockForm.productId}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    const p = productsState.items.find((item) => item.id === nextId);
+                    setStockForm((prev) => ({
+                      ...prev,
+                      productId: nextId,
+                      targetStock: p ? String(p.currentStock ?? 0) : '',
+                    }));
+                  }}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xs bg-white focus:outline-none focus:border-slate-900"
+                >
+                  <option value="">Select product...</option>
+                  {productsState.items.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} (Stock: {Number(p.currentStock ?? 0)} {p.unit || 'Pieces'})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Movement Type *</label>
+                <select
+                  value={stockForm.mode}
+                  onChange={(e) =>
+                    setStockForm((prev) => ({
+                      ...prev,
+                      mode: e.target.value as 'STOCK_IN' | 'STOCK_OUT' | 'ADJUSTMENT',
+                    }))
+                  }
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xs bg-white focus:outline-none focus:border-slate-900"
+                >
+                  <option value="STOCK_IN">Stock In (+)</option>
+                  <option value="STOCK_OUT">Stock Out (-)</option>
+                  <option value="ADJUSTMENT">Stock Adjustment (Set Physical Count)</option>
+                </select>
+              </div>
+              {stockForm.mode === 'ADJUSTMENT' ? (
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    New Physical Stock Count *
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    required
+                    value={stockForm.targetStock}
+                    onChange={(e) =>
+                      setStockForm((prev) => ({ ...prev, targetStock: e.target.value }))
+                    }
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono focus:outline-none focus:border-slate-900"
+                  />
+                </div>
+              ) : (
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Quantity *</label>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0.0001"
+                    required
+                    value={stockForm.quantity}
+                    onChange={(e) =>
+                      setStockForm((prev) => ({ ...prev, quantity: e.target.value }))
+                    }
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono focus:outline-none focus:border-slate-900"
+                  />
+                </div>
+              )}
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Notes</label>
+                <input
+                  type="text"
+                  value={stockForm.notes}
+                  onChange={(e) => setStockForm((prev) => ({ ...prev, notes: e.target.value }))}
+                  placeholder="Reason / reference (optional)"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
+                />
+              </div>
+              <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setIsStockModalOpen(false)}
+                  className="px-4 py-2 border border-slate-300 text-slate-700 rounded-xs hover:bg-slate-50 font-medium"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={stockSubmitting}
+                  className="px-5 py-2 bg-slate-950 text-white hover:bg-slate-800 rounded-xs font-semibold disabled:opacity-50"
+                >
+                  {stockSubmitting ? 'Saving…' : 'Apply Stock Update'}
                 </button>
               </div>
             </form>
@@ -837,6 +1980,52 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
           </div>
         </div>
       )}
+
+      <CsvImportModal
+        isOpen={isImportProductsOpen}
+        title="Import Products"
+        templateFilename="products-template.csv"
+        templateHeaders={['Name', 'SKU', 'Category', ...(brandManagementEnabled ? ['Brand'] : []), 'Unit', 'Sale Price', 'Purchase Price', 'Opening Stock']}
+        sampleRow={['Precision Bearing', 'PRD-1001', '', ...(brandManagementEnabled ? [''] : []), 'Pieces', 450, 320, 10]}
+        onImportRow={async (row) => {
+          const name = row['Name'] || row['name'];
+          if (!name) throw new Error('Name is required');
+          const salePrice = Number(row['Sale Price'] || row['salePrice'] || 0);
+          if (Number.isNaN(salePrice)) throw new Error('Invalid Sale Price');
+
+          const catName = (row['Category'] || row['category'] || '').toLowerCase();
+          const matchedCategory = catName
+            ? categoriesState.list.find((c) => c.name.toLowerCase() === catName)
+            : undefined;
+
+          const brandName = (row['Brand'] || row['brand'] || '').toLowerCase();
+          const matchedBrand =
+            brandManagementEnabled && brandName
+              ? brandsState.items.find((b) => b.name.toLowerCase() === brandName)
+              : undefined;
+
+          const purchasePriceRaw = row['Purchase Price'] || row['purchasePrice'];
+          const openingStockRaw = row['Opening Stock'] || row['openingStock'];
+          const sku = row['SKU'] || row['sku'] || undefined;
+
+          await dispatch(
+            createProduct({
+              name,
+              sku,
+              autoGenerateSku: !sku,
+              categoryId: matchedCategory?.id,
+              brandId: matchedBrand?.id,
+              unit: row['Unit'] || row['unit'] || 'Pieces',
+              salePrice,
+              rate: salePrice,
+              purchasePrice: purchasePriceRaw ? Number(purchasePriceRaw) : undefined,
+              openingStock: openingStockRaw ? Number(openingStockRaw) : 0,
+            }),
+          ).unwrap();
+        }}
+        onComplete={() => void dispatch(fetchProducts({ force: true }))}
+        onClose={() => setIsImportProductsOpen(false)}
+      />
     </div>
   );
 };

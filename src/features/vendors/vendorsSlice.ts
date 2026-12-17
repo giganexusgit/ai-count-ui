@@ -30,9 +30,19 @@ export const createVendor = createAsyncThunk('vendors/create', async (payload: C
 });
 
 // ThunkArg typed as void so dispatch(fetchVendors()) works without strictNullChecks.
-export const fetchVendors = createAsyncThunk<VendorListResponse, void>('vendors/fetchAll', async () => {
-  return await vendorsApi.list();
-});
+export const fetchVendors = createAsyncThunk<VendorListResponse, { force?: boolean } | void>(
+  'vendors/fetchAll',
+  async () => {
+    return await vendorsApi.list();
+  },
+  {
+    condition: (arg, { getState }) => {
+      if (arg && arg.force) return true;
+      const { status } = (getState() as { vendors: VendorsState }).vendors;
+      return status !== 'loading' && status !== 'succeeded';
+    },
+  },
+);
 
 export const fetchVendorById = createAsyncThunk('vendors/fetchById', async (id: string) => {
   return await vendorsApi.get(id);

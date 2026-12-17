@@ -31,9 +31,19 @@ export const createInvoice = createAsyncThunk('invoices/create', async (payload:
 // Without strictNullChecks, an optional payloadCreator arg is inferred as a
 // required thunk argument, so type ThunkArg explicitly as void to allow
 // dispatch(fetchInvoices()).
-export const fetchInvoices = createAsyncThunk<Invoice[], void>('invoices/fetchAll', async () => {
-  return await invoicesApi.list();
-});
+export const fetchInvoices = createAsyncThunk<Invoice[], { force?: boolean } | void>(
+  'invoices/fetchAll',
+  async () => {
+    return await invoicesApi.list();
+  },
+  {
+    condition: (arg, { getState }) => {
+      if (arg && arg.force) return true;
+      const { status } = (getState() as { invoices: InvoicesState }).invoices;
+      return status !== 'loading' && status !== 'succeeded';
+    },
+  },
+);
 
 export const fetchInvoiceById = createAsyncThunk('invoices/fetchById', async (id: string) => {
   return await invoicesApi.get(id);

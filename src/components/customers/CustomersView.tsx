@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Search, X } from 'lucide-react';
+import { Plus, Search, X, Download, Upload } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import {
   fetchCustomers,
@@ -11,6 +11,9 @@ import {
 import { formatINR, validateGSTIN } from '../../utils/formatters';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { customersApi } from '../../api/customersApi';
+import { exportToCsv } from '../../utils/csv';
+import { CsvImportModal } from '../common/CsvImportModal';
+import { TablePagination, paginateItems } from '../common/TablePagination';
 import type { Customer, CreateCustomerDto } from '../../api/customersTypes';
 
 interface CustomersViewProps {
@@ -47,6 +50,32 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [gstFilter, setGstFilter] = useState<'ALL' | 'REGISTERED' | 'UNREGISTERED'>('ALL');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+
+  const handleExportCustomers = () => {
+    exportToCsv(
+      'customers.csv',
+      ['Name', 'Trade Name', 'GSTIN', 'PAN', 'Email', 'Phone', 'Address', 'City', 'State', 'Credit Limit', 'Payment Terms Days'],
+      customers.map((c) => [
+        c.name,
+        c.tradeName ?? '',
+        c.gstin ?? '',
+        c.pan ?? '',
+        c.email ?? '',
+        c.phone ?? '',
+        c.address ?? '',
+        c.city ?? '',
+        c.state ?? '',
+        c.creditLimit ?? 0,
+        c.paymentTermsDays ?? 30,
+      ]),
+    );
+  };
 
   const selectedCustomer = selectedCustomerId
     ? customers.find((c) => c.id === selectedCustomerId) ?? null
@@ -152,8 +181,8 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
     ...(form.tradeName.trim() ? { tradeName: form.tradeName.trim() } : {}),
     ...(form.gstin.trim() ? { gstin: form.gstin.toUpperCase().trim() } : {}),
     ...(form.pan.trim() ? { pan: form.pan.toUpperCase().trim() } : {}),
-    email: form.email.trim(),
-    phone: form.phone.trim(),
+    ...(form.email.trim() ? { email: form.email.trim() } : {}),
+    ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
     address: form.address.trim(),
     city: form.city.trim(),
     state: form.state.trim(),
@@ -167,12 +196,6 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
     }
     if (form.gstin && !validateGSTIN(form.gstin).isValid) {
       return 'Invalid GSTIN format.';
-    }
-    if (!form.email.trim()) {
-      return 'A finance / accounts email is required by the accounting service.';
-    }
-    if (!form.phone.trim()) {
-      return 'A phone / contact number is required by the accounting service.';
     }
     if (!form.address.trim()) {
       return 'A billing address is required by the accounting service.';
@@ -247,6 +270,8 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
   };
 
   const filteredCustomers = customers.filter((c) => {
+    if (gstFilter === 'REGISTERED' && !c.gstin?.trim()) return false;
+    if (gstFilter === 'UNREGISTERED' && c.gstin?.trim()) return false;
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       return (
@@ -258,6 +283,41 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
     }
     return true;
   });
+  const paginatedCustomers = paginateItems(filteredCustomers, page, pageSize);
+  const allPageSelected =
+    paginatedCustomers.length > 0 &&
+    paginatedCustomers.every((c) => selectedIds.includes(c.id));
+
+  const toggleSelectAllPage = () => {
+    const pageIds = paginatedCustomers.map((c) => c.id);
+    if (allPageSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+    }
+  };
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0 || bulkDeleting) return;
+    if (!window.confirm(`Delete ${selectedIds.length} selected customer(s)?`)) return;
+    setBulkDeleting(true);
+    try {
+      for (const id of selectedIds) {
+        await dispatch(deleteCustomer(id)).unwrap();
+      }
+      setSelectedIds([]);
+    } catch (err) {
+      window.alert(getApiErrorMessage(err, 'Failed to delete one or more selected customers.'));
+    } finally {
+      setBulkDeleting(false);
+    }
+  };
 
   const totalOutstanding = customers.reduce((sum, c) => sum + (c.outstandingBalance ?? 0), 0);
   const gstinValidation = validateGSTIN(form.gstin);
@@ -391,11 +451,10 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="block font-medium text-slate-700 mb-1">
-              Finance / Accounts Email *
+              Finance / Accounts Email
             </label>
             <input
               type="email"
-              required
               placeholder="billing@tatamotors.com"
               value={form.email}
               onChange={setField('email')}
@@ -404,11 +463,10 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
           </div>
           <div>
             <label className="block font-medium text-slate-700 mb-1">
-              Phone / Contact *
+              Phone / Contact
             </label>
             <input
               type="text"
-              required
               placeholder="+91 22 6656 1234"
               value={form.phone}
               onChange={setField('phone')}
@@ -521,14 +579,33 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
           </p>
         </div>
 
-        <button
-          onClick={openAddModal}
-          id="add-customer-btn"
-          className="bg-slate-950 hover:bg-slate-800 text-white text-xs font-semibold px-4 py-2 rounded-xs flex items-center gap-2 transition-colors"
-        >
-          <Plus size={14} />
-          <span>Add Customer Master</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExportCustomers}
+            disabled={customers.length === 0}
+            className="border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50 text-slate-800 text-xs font-semibold px-3 py-2 rounded-xs flex items-center gap-1.5 transition-colors"
+          >
+            <Download size={14} />
+            <span>Export CSV</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsImportModalOpen(true)}
+            className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold px-3 py-2 rounded-xs flex items-center gap-1.5 transition-colors"
+          >
+            <Upload size={14} />
+            <span>Import CSV</span>
+          </button>
+          <button
+            onClick={openAddModal}
+            id="add-customer-btn"
+            className="bg-slate-950 hover:bg-slate-800 text-white text-xs font-semibold px-4 py-2 rounded-xs flex items-center gap-2 transition-colors"
+          >
+            <Plus size={14} />
+            <span>Add Customer Master</span>
+          </button>
+        </div>
       </div>
 
       {/* Redux-level error banner */}
@@ -583,20 +660,58 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
         </div>
       </div>
 
-      {/* Search Bar */}
+      {/* Search & Filters */}
       <div className="bg-white border border-slate-200 rounded-xs p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex-1 relative max-w-md">
-          <Search size={15} className="absolute left-3 top-2.5 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Search customers by name, GSTIN, location..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 text-xs border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
-          />
+        <div className="flex flex-wrap items-center gap-2 flex-1">
+          <div className="flex-1 relative min-w-[200px] max-w-md">
+            <Search size={15} className="absolute left-3 top-2.5 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Search customers by name, GSTIN, location..."
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
+              className="w-full pl-9 pr-4 py-2 text-xs border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
+            />
+          </div>
+          <select
+            value={gstFilter}
+            onChange={(e) => {
+              setGstFilter(e.target.value as 'ALL' | 'REGISTERED' | 'UNREGISTERED');
+              setPage(1);
+            }}
+            className="text-xs px-3 py-2 border border-slate-300 rounded-xs bg-white focus:outline-none focus:border-slate-900"
+          >
+            <option value="ALL">All GST Status</option>
+            <option value="REGISTERED">GST Registered</option>
+            <option value="UNREGISTERED">Unregistered</option>
+          </select>
         </div>
-        <div className="text-xs text-slate-500 font-mono">
-          Showing {filteredCustomers.length} of {customers.length} parties
+        <div className="flex items-center gap-3">
+          {selectedIds.length > 0 && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleBulkDelete}
+                disabled={bulkDeleting}
+                className="bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-xs font-semibold px-3 py-1.5 rounded-xs transition-colors"
+              >
+                {bulkDeleting ? 'Deleting…' : `Delete Selected (${selectedIds.length})`}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedIds([])}
+                className="text-xs text-slate-500 hover:text-slate-900 underline"
+              >
+                Clear
+              </button>
+            </div>
+          )}
+          <div className="text-xs text-slate-500 font-mono">
+            Showing {filteredCustomers.length} of {customers.length} parties
+          </div>
         </div>
       </div>
 
@@ -606,6 +721,14 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
           <table className="w-full text-left swiss-table border-collapse">
             <thead>
               <tr>
+                <th className="w-10 text-center">
+                  <input
+                    type="checkbox"
+                    checked={allPageSelected}
+                    onChange={toggleSelectAllPage}
+                    aria-label="Select all customers on page"
+                  />
+                </th>
                 <th>Customer Legal Name</th>
                 <th>GSTIN & State</th>
                 <th>Contact Details</th>
@@ -618,24 +741,32 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
             <tbody>
               {status === 'loading' && customers.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="text-center text-xs text-slate-500 font-mono py-8">
+                  <td colSpan={8} className="text-center text-xs text-slate-500 font-mono py-8">
                     Loading customers from server…
                   </td>
                 </tr>
               )}
               {status !== 'loading' && customers.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="text-center text-xs text-slate-500 font-mono py-8">
+                  <td colSpan={8} className="text-center text-xs text-slate-500 font-mono py-8">
                     No customers found. Use “Add Customer Master” to create the first record.
                   </td>
                 </tr>
               )}
-              {filteredCustomers.map((cust) => (
+              {paginatedCustomers.map((cust) => (
                 <tr
                   key={cust.id}
                   onClick={() => openDetail(cust)}
                   className="cursor-pointer hover:bg-slate-50 transition-colors"
                 >
+                  <td className="text-center" onClick={(e) => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(cust.id)}
+                      onChange={() => toggleSelectOne(cust.id)}
+                      aria-label={`Select ${cust.name}`}
+                    />
+                  </td>
                   <td>
                     <div className="font-semibold text-slate-950 text-xs">{cust.name}</div>
                     <div className="text-[10px] text-slate-400 font-mono mt-0.5">
@@ -690,6 +821,13 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
             </tbody>
           </table>
         </div>
+        <TablePagination
+          totalItems={filteredCustomers.length}
+          page={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+        />
       </div>
 
       {/* Customer Detail Modal (fetched fresh via GET /customers/{id}) */}
@@ -796,6 +934,35 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
           </div>
         </div>
       )}
+
+      <CsvImportModal
+        isOpen={isImportModalOpen}
+        title="Import Customers"
+        templateFilename="customers-template.csv"
+        templateHeaders={['Name', 'Trade Name', 'GSTIN', 'PAN', 'Email', 'Phone', 'Address', 'City', 'State', 'Credit Limit', 'Payment Terms Days']}
+        sampleRow={['Acme Industries Pvt Ltd', 'Acme', '27AABCA1234F1Z5', 'AABCA1234F', 'accounts@acme.in', '+91 98200 12345', 'Plot 12, MIDC', 'Mumbai', 'Maharashtra', 100000, 30]}
+        onImportRow={async (row) => {
+          const name = row['Name'] || row['name'];
+          if (!name) throw new Error('Name is required');
+          await dispatch(
+            createCustomer({
+              name,
+              tradeName: row['Trade Name'] || row['tradeName'] || undefined,
+              gstin: row['GSTIN'] || row['gstin'] || undefined,
+              pan: row['PAN'] || row['pan'] || undefined,
+              email: row['Email'] || row['email'] || undefined,
+              phone: row['Phone'] || row['phone'] || undefined,
+              address: row['Address'] || row['address'] || undefined,
+              city: row['City'] || row['city'] || undefined,
+              state: row['State'] || row['state'] || undefined,
+              creditLimit: Number(row['Credit Limit'] || row['creditLimit'] || 0) || 0,
+              paymentTermsDays: Number(row['Payment Terms Days'] || row['paymentTermsDays'] || 30) || 30,
+            }),
+          ).unwrap();
+        }}
+        onComplete={() => void dispatch(fetchCustomers({ force: true }))}
+        onClose={() => setIsImportModalOpen(false)}
+      />
     </div>
   );
 };
