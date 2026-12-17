@@ -17,6 +17,7 @@ import {
   Building2,
 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
+import { TablePagination, paginateItems } from '../common/TablePagination';
 import {
   fetchInvoices,
   fetchInvoiceById,
@@ -69,6 +70,8 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
 
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
   const [drawerTemplateId, setDrawerTemplateId] = useState<InvoiceTemplateId>('classic');
   const [actionError, setActionError] = useState('');
@@ -224,6 +227,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
     }
     return true;
   });
+  const paginatedInvoices = paginateItems(filteredInvoices, page, pageSize);
 
   return (
     <div className="max-w-6xl mx-auto w-full space-y-3 pb-3">
@@ -370,7 +374,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
                   </td>
                 </tr>
               ) : (
-                filteredInvoices.map((inv) => (
+                paginatedInvoices.map((inv) => (
                   <tr
                     key={inv.id}
                     onClick={() => setSelectedInvoiceId(inv.id)}
@@ -430,6 +434,13 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
             </tbody>
           </table>
         </div>
+        <TablePagination
+          totalItems={filteredInvoices.length}
+          page={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+        />
       </div>
 
       {/* Centered Bottom Action Buttons */}

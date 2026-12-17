@@ -62,7 +62,12 @@ export const CreateOrganizationPage: React.FC<CreateOrganizationPageProps> = ({ 
   const [address, setAddress] = useState('');
   const [city, setCity] = useState('');
   const [state, setState] = useState('');
+  const [stateCode, setStateCode] = useState('');
   const [pincode, setPincode] = useState('');
+  const [gstStatus, setGstStatus] = useState('');
+  const [taxpayerType, setTaxpayerType] = useState('');
+  const [businessConstitution, setBusinessConstitution] = useState('');
+  const [gstRegistrationDate, setGstRegistrationDate] = useState('');
   const [showAdditional, setShowAdditional] = useState(false);
 
   const [fetchingGst, setFetchingGst] = useState(false);
@@ -109,7 +114,12 @@ export const CreateOrganizationPage: React.FC<CreateOrganizationPageProps> = ({ 
       if (result.address) setAddress(result.address);
       if (result.city) setCity(result.city);
       if (stateValue) setState(stateValue);
+      if (result.stateCode) setStateCode(result.stateCode);
       if (result.pincode) setPincode(result.pincode);
+      if (result.status) setGstStatus(result.status);
+      if (result.taxpayerType) setTaxpayerType(result.taxpayerType);
+      if (result.businessConstitution) setBusinessConstitution(result.businessConstitution);
+      if (result.registrationDate) setGstRegistrationDate(result.registrationDate);
 
       const summary = [
         result.legalName,
@@ -158,7 +168,12 @@ export const CreateOrganizationPage: React.FC<CreateOrganizationPageProps> = ({ 
         address: address.trim() || undefined,
         city: city.trim() || undefined,
         state: state.trim() || undefined,
+        stateCode: stateCode.trim() || undefined,
         pincode: pincode.trim() || undefined,
+        gstStatus: gstStatus.trim() || undefined,
+        taxpayerType: taxpayerType.trim() || undefined,
+        businessConstitution: businessConstitution.trim() || undefined,
+        gstRegistrationDate: gstRegistrationDate.trim() || undefined,
         email: email.trim() || undefined,
         phone: phone.trim() || undefined,
       });

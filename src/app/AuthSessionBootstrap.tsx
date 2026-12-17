@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import {
   clearAuth,
   fetchCurrentUser,
@@ -18,9 +18,11 @@ let restoreStarted = false;
 
 export const AuthSessionBootstrap = () => {
   const dispatch = useAppDispatch();
+  const hydratedUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!hasSupabaseConfig || !supabase) {
+      hydratedUserIdRef.current = null;
       dispatch(clearAuth());
       dispatch(clearUserProfile());
       dispatch(clearOrganizations());
@@ -31,6 +33,7 @@ export const AuthSessionBootstrap = () => {
 
     const loadApplicationUser = (session: Parameters<typeof setSessionSummary>[0]) => {
       if (!active) return;
+      hydratedUserIdRef.current = session.userId;
       dispatch(setSessionSummary(session));
       void Promise.all([
         dispatch(fetchCurrentUser()),
@@ -43,6 +46,7 @@ export const AuthSessionBootstrap = () => {
       restoreStarted = true;
       void dispatch(restoreSession()).then((result) => {
         if (restoreSession.fulfilled.match(result) && result.payload.session) {
+          hydratedUserIdRef.current = result.payload.session.userId;
           // The session is valid, so retry the backend user hydration if it
           // failed during restore instead of dropping back to the login page.
           if (!result.payload.user) {
@@ -58,6 +62,7 @@ export const AuthSessionBootstrap = () => {
       // Only an explicit sign-out should clear an authenticated Redux state.
       // INITIAL_SESSION may arrive with no session while restoreSession is still resolving.
       if (event === 'SIGNED_OUT') {
+        hydratedUserIdRef.current = null;
         dispatch(clearAuth());
         dispatch(clearUserProfile());
         dispatch(clearOrganizations());
@@ -71,8 +76,18 @@ export const AuthSessionBootstrap = () => {
         expiresAt: session.expires_at ?? null,
       };
 
-      if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
+      if (event === 'SIGNED_IN') {
+        // Supabase JS v2 can re-emit SIGNED_IN on tab refocus/session recovery;
+        // avoid re-fetching auth/profile/organizations for an already-hydrated user.
+        if (hydratedUserIdRef.current === session.user.id) {
+          dispatch(setSessionSummary(sessionSummary));
+          return;
+        }
         loadApplicationUser(sessionSummary);
+      } else if (event === 'USER_UPDATED') {
+        dispatch(setSessionSummary(sessionSummary));
+        void dispatch(fetchCurrentUser());
+        void dispatch(fetchCurrentUserProfile({ force: true }));
       } else if (event === 'TOKEN_REFRESHED') {
         dispatch(setSessionSummary(sessionSummary));
       }

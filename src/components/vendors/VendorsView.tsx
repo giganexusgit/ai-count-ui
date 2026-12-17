@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Search, X } from 'lucide-react';
+import { Plus, Search, X, Download, Upload } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import {
   fetchVendors,
@@ -10,6 +10,10 @@ import {
 } from '../../features/vendors/vendorsSlice';
 import { formatINR, validateGSTIN } from '../../utils/formatters';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
+import { vendorsApi } from '../../api/vendorsApi';
+import { exportToCsv } from '../../utils/csv';
+import { CsvImportModal } from '../common/CsvImportModal';
+import { TablePagination, paginateItems } from '../common/TablePagination';
 import type { Vendor, CreateVendorDto } from '../../api/vendorsTypes';
 
 interface VendorsViewProps {
@@ -43,8 +47,36 @@ export const VendorsView: React.FC<VendorsViewProps> = ({ navigate }) => {
   const [selectedVendorId, setSelectedVendorId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState('');
+  const [entryMethod, setEntryMethod] = useState<'gstin' | 'manual'>('gstin');
+  const [fetchingGst, setFetchingGst] = useState(false);
+  const [gstFetchNotice, setGstFetchNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [gstFilter, setGstFilter] = useState<'ALL' | 'REGISTERED' | 'UNREGISTERED'>('ALL');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+
+  const handleExportVendors = () => {
+    exportToCsv(
+      'vendors.csv',
+      ['Name', 'Trade Name', 'GSTIN', 'PAN', 'Email', 'Phone', 'Address', 'City', 'State', 'Payment Terms Days'],
+      vendors.map((v) => [
+        v.name,
+        v.tradeName ?? '',
+        v.gstin ?? '',
+        v.pan ?? '',
+        v.email ?? '',
+        v.phone ?? '',
+        v.address ?? '',
+        v.city ?? '',
+        v.state ?? '',
+        v.paymentTermsDays ?? 30,
+      ]),
+    );
+  };
 
   const selectedVendor = selectedVendorId
     ? vendors.find((v) => v.id === selectedVendorId) ?? null
@@ -62,7 +94,61 @@ export const VendorsView: React.FC<VendorsViewProps> = ({ navigate }) => {
   const openAddModal = () => {
     setForm(emptyForm);
     setFormError('');
+    setGstFetchNotice('');
+    setEntryMethod('gstin');
     setIsAddModalOpen(true);
+  };
+
+  const handleFetchGstDetails = async () => {
+    if (fetchingGst) return;
+    const cleanGstin = form.gstin.toUpperCase().trim();
+    const validation = validateGSTIN(cleanGstin);
+    if (!validation.isValid) {
+      setFormError(validation.message);
+      return;
+    }
+
+    setFetchingGst(true);
+    setFormError('');
+    setGstFetchNotice('');
+    try {
+      const result = await vendorsApi.lookupByGstin(cleanGstin);
+      const stateValue =
+        result.state && result.stateCode
+          ? `${result.state} (${result.stateCode})`
+          : result.state || result.stateCode;
+      const addressValue =
+        result.address && result.pincode && !result.address.includes(result.pincode)
+          ? `${result.address}, ${result.pincode}`
+          : result.address;
+
+      setForm((prev) => ({
+        ...prev,
+        name: result.legalName || prev.name,
+        tradeName: result.tradeName || prev.tradeName,
+        gstin: result.gstin || prev.gstin,
+        pan: result.pan || prev.pan,
+        address: addressValue || prev.address,
+        city: result.city || prev.city,
+        state: stateValue || prev.state,
+      }));
+
+      const details = [
+        result.tradeName ? `Trade Name: ${result.tradeName}` : '',
+        result.status ? `Status: ${result.status}` : '',
+        result.taxpayerType ? `Type: ${result.taxpayerType}` : '',
+        result.registrationDate ? `Reg: ${result.registrationDate}` : '',
+      ].filter(Boolean);
+      setGstFetchNotice(
+        details.length > 0
+          ? `GST details fetched (${details.join(' · ')}). Review and complete remaining fields before saving.`
+          : 'GST details fetched. Review and complete remaining fields before saving.',
+      );
+    } catch (err) {
+      setFormError(getApiErrorMessage(err, 'Unable to fetch GST details.'));
+    } finally {
+      setFetchingGst(false);
+    }
   };
 
   const openEditModal = (vendor: Vendor) => {
@@ -100,8 +186,8 @@ export const VendorsView: React.FC<VendorsViewProps> = ({ navigate }) => {
     ...(form.tradeName.trim() ? { tradeName: form.tradeName.trim() } : {}),
     ...(form.gstin.trim() ? { gstin: form.gstin.toUpperCase().trim() } : {}),
     ...(form.pan.trim() ? { pan: form.pan.toUpperCase().trim() } : {}),
-    email: form.email.trim(),
-    phone: form.phone.trim(),
+    ...(form.email.trim() ? { email: form.email.trim() } : {}),
+    ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
     address: form.address.trim(),
     city: form.city.trim(),
     state: form.state.trim(),
@@ -117,12 +203,6 @@ export const VendorsView: React.FC<VendorsViewProps> = ({ navigate }) => {
     }
     if (form.gstin && !validateGSTIN(form.gstin).isValid) {
       return 'Invalid GSTIN format.';
-    }
-    if (!form.email.trim()) {
-      return 'A finance email is required by the accounting service.';
-    }
-    if (!form.phone.trim()) {
-      return 'A phone number is required by the accounting service.';
     }
     if (!form.address.trim()) {
       return 'A billing address is required by the accounting service.';
@@ -195,6 +275,8 @@ export const VendorsView: React.FC<VendorsViewProps> = ({ navigate }) => {
   };
 
   const filteredVendors = vendors.filter((v) => {
+    if (gstFilter === 'REGISTERED' && !v.gstin?.trim()) return false;
+    if (gstFilter === 'UNREGISTERED' && v.gstin?.trim()) return false;
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       return (
@@ -205,12 +287,47 @@ export const VendorsView: React.FC<VendorsViewProps> = ({ navigate }) => {
     }
     return true;
   });
+  const paginatedVendors = paginateItems(filteredVendors, page, pageSize);
+  const allPageSelected =
+    paginatedVendors.length > 0 &&
+    paginatedVendors.every((v) => selectedIds.includes(v.id));
+
+  const toggleSelectAllPage = () => {
+    const pageIds = paginatedVendors.map((v) => v.id);
+    if (allPageSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+    }
+  };
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0 || bulkDeleting) return;
+    if (!window.confirm(`Delete ${selectedIds.length} selected vendor(s)?`)) return;
+    setBulkDeleting(true);
+    try {
+      for (const id of selectedIds) {
+        await dispatch(deleteVendor(id)).unwrap();
+      }
+      setSelectedIds([]);
+    } catch (err) {
+      window.alert(getApiErrorMessage(err, 'Failed to delete one or more selected vendors.'));
+    } finally {
+      setBulkDeleting(false);
+    }
+  };
 
   const totalPayables = vendors.reduce((sum, v) => sum + (v.outstandingBalance ?? 0), 0);
   const gstinValidation = validateGSTIN(form.gstin);
 
-  const renderFormFields = (isEdit: boolean) => (
-    <form onSubmit={isEdit ? handleUpdateVendor : handleAddVendor} className="p-6 space-y-4 text-xs">
+  const renderFormFields = (isEdit: boolean) => {
+    const legalNameField = (
       <div>
         <label className="block font-medium text-slate-700 mb-1">
           Vendor / Supplier Legal Name *
@@ -224,12 +341,14 @@ export const VendorsView: React.FC<VendorsViewProps> = ({ navigate }) => {
           className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900 uppercase font-mono"
         />
       </div>
+    );
 
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="block font-medium text-slate-700 mb-1">
-            GSTIN (15-char) *
-          </label>
+    const gstinField = (
+      <div>
+        <label className="block font-medium text-slate-700 mb-1">
+          GSTIN (15-char) *
+        </label>
+        <div className="flex gap-2">
           <input
             type="text"
             maxLength={15}
@@ -238,6 +357,7 @@ export const VendorsView: React.FC<VendorsViewProps> = ({ navigate }) => {
             value={form.gstin}
             onChange={(e) => {
               const val = e.target.value.toUpperCase().replace(/\s/g, '');
+              setGstFetchNotice('');
               setForm((prev) => ({
                 ...prev,
                 gstin: val,
@@ -246,34 +366,104 @@ export const VendorsView: React.FC<VendorsViewProps> = ({ navigate }) => {
             }}
             className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono uppercase focus:outline-none focus:border-slate-900"
           />
-          {form.gstin && !gstinValidation.isValid && (
-            <p className="mt-1 text-[10px] text-red-600 font-mono">{gstinValidation.message}</p>
+          {!isEdit && entryMethod === 'gstin' && (
+            <button
+              type="button"
+              onClick={handleFetchGstDetails}
+              disabled={fetchingGst || !form.gstin.trim()}
+              className="px-3 py-2 bg-slate-950 text-white hover:bg-slate-800 rounded-xs font-semibold whitespace-nowrap disabled:opacity-50"
+            >
+              {fetchingGst ? 'Fetching...' : 'Fetch Details'}
+            </button>
           )}
         </div>
-        <div>
-          <label className="block font-medium text-slate-700 mb-1">
-            PAN Number *
-          </label>
-          <input
-            type="text"
-            maxLength={10}
-            required
-            placeholder="AABCV8812K"
-            value={form.pan}
-            onChange={(e) => setForm((prev) => ({ ...prev, pan: e.target.value.toUpperCase().replace(/\s/g, '') }))}
-            className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono uppercase focus:outline-none focus:border-slate-900"
-          />
-        </div>
+        {form.gstin && !gstinValidation.isValid && (
+          <p className="mt-1 text-[10px] text-red-600 font-mono">{gstinValidation.message}</p>
+        )}
       </div>
+    );
+
+    const panField = (
+      <div>
+        <label className="block font-medium text-slate-700 mb-1">
+          PAN Number *
+        </label>
+        <input
+          type="text"
+          maxLength={10}
+          required
+          placeholder="AABCV8812K"
+          value={form.pan}
+          onChange={(e) => setForm((prev) => ({ ...prev, pan: e.target.value.toUpperCase().replace(/\s/g, '') }))}
+          className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono uppercase focus:outline-none focus:border-slate-900"
+        />
+      </div>
+    );
+
+    return (
+      <form onSubmit={isEdit ? handleUpdateVendor : handleAddVendor} className="p-6 space-y-4 text-xs">
+        {!isEdit && (
+          <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xs border border-slate-200">
+            <button
+              type="button"
+              onClick={() => {
+                setEntryMethod('gstin');
+                setFormError('');
+              }}
+              className={`py-1.5 px-3 rounded-xs text-xs font-medium transition-colors ${
+                entryMethod === 'gstin'
+                  ? 'bg-slate-950 text-white'
+                  : 'text-slate-700 hover:bg-white'
+              }`}
+            >
+              Fetch from GSTIN
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEntryMethod('manual');
+                setFormError('');
+              }}
+              className={`py-1.5 px-3 rounded-xs text-xs font-medium transition-colors ${
+                entryMethod === 'manual'
+                  ? 'bg-slate-950 text-white'
+                  : 'text-slate-700 hover:bg-white'
+              }`}
+            >
+              Manual Entry
+            </button>
+          </div>
+        )}
+
+        {!isEdit && entryMethod === 'gstin' && gstFetchNotice && (
+          <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xs">
+            {gstFetchNotice}
+          </div>
+        )}
+
+        {!isEdit && entryMethod === 'gstin' ? (
+          <>
+            {gstinField}
+            {legalNameField}
+            {panField}
+          </>
+        ) : (
+          <>
+            {legalNameField}
+            <div className="grid grid-cols-2 gap-3">
+              {gstinField}
+              {panField}
+            </div>
+          </>
+        )}
 
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="block font-medium text-slate-700 mb-1">
-            Finance Email *
+            Finance Email
           </label>
           <input
             type="email"
-            required
             placeholder="accounts@supplier.in"
             value={form.email}
             onChange={setField('email')}
@@ -282,11 +472,10 @@ export const VendorsView: React.FC<VendorsViewProps> = ({ navigate }) => {
         </div>
         <div>
           <label className="block font-medium text-slate-700 mb-1">
-            Phone *
+            Phone
           </label>
           <input
             type="text"
-            required
             placeholder="+91 20 2745 0000"
             value={form.phone}
             onChange={setField('phone')}
@@ -407,6 +596,7 @@ export const VendorsView: React.FC<VendorsViewProps> = ({ navigate }) => {
       </div>
     </form>
   );
+  };
 
   return (
     <div className="space-y-6">
@@ -421,14 +611,33 @@ export const VendorsView: React.FC<VendorsViewProps> = ({ navigate }) => {
           </p>
         </div>
 
-        <button
-          onClick={openAddModal}
-          id="add-vendor-btn"
-          className="bg-slate-950 hover:bg-slate-800 text-white text-xs font-semibold px-4 py-2 rounded-xs flex items-center gap-2 transition-colors"
-        >
-          <Plus size={14} />
-          <span>Add Supplier / Vendor</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExportVendors}
+            disabled={vendors.length === 0}
+            className="border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50 text-slate-800 text-xs font-semibold px-3 py-2 rounded-xs flex items-center gap-1.5 transition-colors"
+          >
+            <Download size={14} />
+            <span>Export CSV</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsImportModalOpen(true)}
+            className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold px-3 py-2 rounded-xs flex items-center gap-1.5 transition-colors"
+          >
+            <Upload size={14} />
+            <span>Import CSV</span>
+          </button>
+          <button
+            onClick={openAddModal}
+            id="add-vendor-btn"
+            className="bg-slate-950 hover:bg-slate-800 text-white text-xs font-semibold px-4 py-2 rounded-xs flex items-center gap-2 transition-colors"
+          >
+            <Plus size={14} />
+            <span>Add Supplier / Vendor</span>
+          </button>
+        </div>
       </div>
 
       {/* Redux-level error banner */}
@@ -483,20 +692,58 @@ export const VendorsView: React.FC<VendorsViewProps> = ({ navigate }) => {
         </div>
       </div>
 
-      {/* Search */}
+      {/* Search & Filters */}
       <div className="bg-white border border-slate-200 rounded-xs p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex-1 relative max-w-md">
-          <Search size={15} className="absolute left-3 top-2.5 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Search suppliers by name, GSTIN, location..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 text-xs border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
-          />
+        <div className="flex flex-wrap items-center gap-2 flex-1">
+          <div className="flex-1 relative min-w-[200px] max-w-md">
+            <Search size={15} className="absolute left-3 top-2.5 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Search suppliers by name, GSTIN, location..."
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
+              className="w-full pl-9 pr-4 py-2 text-xs border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
+            />
+          </div>
+          <select
+            value={gstFilter}
+            onChange={(e) => {
+              setGstFilter(e.target.value as 'ALL' | 'REGISTERED' | 'UNREGISTERED');
+              setPage(1);
+            }}
+            className="text-xs px-3 py-2 border border-slate-300 rounded-xs bg-white focus:outline-none focus:border-slate-900"
+          >
+            <option value="ALL">All GST Status</option>
+            <option value="REGISTERED">GST Registered</option>
+            <option value="UNREGISTERED">Unregistered</option>
+          </select>
         </div>
-        <div className="text-xs text-slate-500 font-mono">
-          Showing {filteredVendors.length} vendors
+        <div className="flex items-center gap-3">
+          {selectedIds.length > 0 && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleBulkDelete}
+                disabled={bulkDeleting}
+                className="bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-xs font-semibold px-3 py-1.5 rounded-xs transition-colors"
+              >
+                {bulkDeleting ? 'Deleting…' : `Delete Selected (${selectedIds.length})`}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedIds([])}
+                className="text-xs text-slate-500 hover:text-slate-900 underline"
+              >
+                Clear
+              </button>
+            </div>
+          )}
+          <div className="text-xs text-slate-500 font-mono">
+            Showing {filteredVendors.length} vendors
+          </div>
         </div>
       </div>
 
@@ -506,6 +753,14 @@ export const VendorsView: React.FC<VendorsViewProps> = ({ navigate }) => {
           <table className="w-full text-left swiss-table border-collapse">
             <thead>
               <tr>
+                <th className="w-10 text-center">
+                  <input
+                    type="checkbox"
+                    checked={allPageSelected}
+                    onChange={toggleSelectAllPage}
+                    aria-label="Select all vendors on page"
+                  />
+                </th>
                 <th>Vendor / Supplier Name</th>
                 <th>GSTIN & PAN</th>
                 <th>Bank Remittance Info</th>
@@ -518,24 +773,32 @@ export const VendorsView: React.FC<VendorsViewProps> = ({ navigate }) => {
             <tbody>
               {status === 'loading' && vendors.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="text-center text-xs text-slate-500 font-mono py-8">
+                  <td colSpan={8} className="text-center text-xs text-slate-500 font-mono py-8">
                     Loading vendors from server…
                   </td>
                 </tr>
               )}
               {status !== 'loading' && vendors.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="text-center text-xs text-slate-500 font-mono py-8">
+                  <td colSpan={8} className="text-center text-xs text-slate-500 font-mono py-8">
                     No vendors found. Use “Add Supplier / Vendor” to create the first record.
                   </td>
                 </tr>
               )}
-              {filteredVendors.map((v) => (
+              {paginatedVendors.map((v) => (
                 <tr
                   key={v.id}
                   onClick={() => openDetail(v)}
                   className="cursor-pointer hover:bg-slate-50 transition-colors"
                 >
+                  <td className="text-center" onClick={(e) => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(v.id)}
+                      onChange={() => toggleSelectOne(v.id)}
+                      aria-label={`Select ${v.name}`}
+                    />
+                  </td>
                   <td>
                     <div className="font-semibold text-slate-950 text-xs">{v.name}</div>
                     <div className="text-[10px] text-slate-400 font-mono mt-0.5">
@@ -594,6 +857,13 @@ export const VendorsView: React.FC<VendorsViewProps> = ({ navigate }) => {
             </tbody>
           </table>
         </div>
+        <TablePagination
+          totalItems={filteredVendors.length}
+          page={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+        />
       </div>
 
       {/* Vendor Detail Modal (fetched fresh via GET /vendors/{id}) */}
@@ -700,6 +970,34 @@ export const VendorsView: React.FC<VendorsViewProps> = ({ navigate }) => {
           </div>
         </div>
       )}
+
+      <CsvImportModal
+        isOpen={isImportModalOpen}
+        title="Import Vendors"
+        templateFilename="vendors-template.csv"
+        templateHeaders={['Name', 'Trade Name', 'GSTIN', 'PAN', 'Email', 'Phone', 'Address', 'City', 'State', 'Payment Terms Days']}
+        sampleRow={['Bharat Suppliers LLP', 'Bharat Supplies', '27AAACB1234F1Z2', 'AAACB1234F', 'billing@bharatsupplies.in', '+91 98200 54321', 'Plot 22, MIDC', 'Pune', 'Maharashtra', 30]}
+        onImportRow={async (row) => {
+          const name = row['Name'] || row['name'];
+          if (!name) throw new Error('Name is required');
+          await dispatch(
+            createVendor({
+              name,
+              tradeName: row['Trade Name'] || row['tradeName'] || undefined,
+              gstin: row['GSTIN'] || row['gstin'] || undefined,
+              pan: row['PAN'] || row['pan'] || undefined,
+              email: row['Email'] || row['email'] || undefined,
+              phone: row['Phone'] || row['phone'] || undefined,
+              address: row['Address'] || row['address'] || undefined,
+              city: row['City'] || row['city'] || undefined,
+              state: row['State'] || row['state'] || undefined,
+              paymentTermsDays: Number(row['Payment Terms Days'] || row['paymentTermsDays'] || 30) || 30,
+            }),
+          ).unwrap();
+        }}
+        onComplete={() => void dispatch(fetchVendors({ force: true }))}
+        onClose={() => setIsImportModalOpen(false)}
+      />
     </div>
   );
 };

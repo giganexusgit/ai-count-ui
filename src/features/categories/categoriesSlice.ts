@@ -45,15 +45,25 @@ const initialState: CategoriesState = {
 // Thunks
 export const fetchCategories = createAsyncThunk<
   ListCategoriesResponse,
-  { page?: number; limit?: number; search?: string } | void,
+  { page?: number; limit?: number; search?: string; force?: boolean } | void,
   { rejectValue: ApiError }
->('categories/fetchCategories', async (params, { rejectWithValue }) => {
-  try {
-    return await categoriesApi.list(params as any);
-  } catch (err) {
-    return rejectWithValue(err as ApiError);
-  }
-});
+>(
+  'categories/fetchCategories',
+  async (params, { rejectWithValue }) => {
+    try {
+      return await categoriesApi.list(params as any);
+    } catch (err) {
+      return rejectWithValue(err as ApiError);
+    }
+  },
+  {
+    condition: (params, { getState }) => {
+      if (params && (params.force || params.search)) return true;
+      const { listStatus } = (getState() as { categories: CategoriesState }).categories;
+      return listStatus !== 'loading' && listStatus !== 'succeeded';
+    },
+  },
+);
 
 export const fetchCategory = createAsyncThunk<
   Category,

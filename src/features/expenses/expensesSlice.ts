@@ -33,10 +33,17 @@ export const createExpense = createAsyncThunk(
 // Without strictNullChecks, an optional payloadCreator arg is inferred as a
 // required thunk argument, so type ThunkArg explicitly as void to allow
 // dispatch(fetchExpenses()).
-export const fetchExpenses = createAsyncThunk<Expense[], void>(
+export const fetchExpenses = createAsyncThunk<Expense[], { force?: boolean } | void>(
   'expenses/fetchAll',
   async () => {
     return await expensesApi.list();
+  },
+  {
+    condition: (arg, { getState }) => {
+      if (arg && arg.force) return true;
+      const { status } = (getState() as { expenses: ExpensesState }).expenses;
+      return status !== 'loading' && status !== 'succeeded';
+    },
   },
 );
 

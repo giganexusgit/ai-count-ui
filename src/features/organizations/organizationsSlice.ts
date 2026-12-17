@@ -34,37 +34,57 @@ const initialState: OrganizationsState = {
 
 export const fetchOrganizations = createAsyncThunk<
   OrganizationResponse[],
-  void,
+  { force?: boolean } | void,
   { rejectValue: ApiError }
->('organizations/fetchOrganizations', async (_, { rejectWithValue }) => {
-  try {
-    return await organizationsApi.list();
-  } catch (error) {
-    return rejectWithValue(error as ApiError);
-  }
-});
+>(
+  'organizations/fetchOrganizations',
+  async (_, { rejectWithValue }) => {
+    try {
+      return await organizationsApi.list();
+    } catch (error) {
+      return rejectWithValue(error as ApiError);
+    }
+  },
+  {
+    condition: (arg, { getState }) => {
+      if (arg && arg.force) return true;
+      const { status } = (getState() as { organizations: OrganizationsState }).organizations;
+      return status !== 'loading' && status !== 'succeeded';
+    },
+  },
+);
 
 export const fetchCurrentOrganization = createAsyncThunk<
   OrganizationResponse,
-  void,
+  { force?: boolean } | void,
   { rejectValue: ApiError }
->('organizations/fetchCurrentOrganization', async (_, { rejectWithValue, getState }) => {
-  try {
-    const state = getState() as { organizations: OrganizationsState };
-    const organizationId = state.organizations.activeOrganizationId;
+>(
+  'organizations/fetchCurrentOrganization',
+  async (_, { rejectWithValue, getState }) => {
+    try {
+      const state = getState() as { organizations: OrganizationsState };
+      const organizationId = state.organizations.activeOrganizationId;
 
-    if (!organizationId) {
-      return rejectWithValue({
-        code: 'NO_ACTIVE_ORGANIZATION',
-        message: 'Select an organization before loading its details.',
-      });
+      if (!organizationId) {
+        return rejectWithValue({
+          code: 'NO_ACTIVE_ORGANIZATION',
+          message: 'Select an organization before loading its details.',
+        });
+      }
+
+      return await organizationsApi.getCurrent();
+    } catch (error) {
+      return rejectWithValue(error as ApiError);
     }
-
-    return await organizationsApi.getCurrent();
-  } catch (error) {
-    return rejectWithValue(error as ApiError);
-  }
-});
+  },
+  {
+    condition: (arg, { getState }) => {
+      if (arg && arg.force) return true;
+      const { currentStatus } = (getState() as { organizations: OrganizationsState }).organizations;
+      return currentStatus !== 'loading' && currentStatus !== 'succeeded';
+    },
+  },
+);
 
 export const createOrganization = createAsyncThunk<
   OrganizationResponse,

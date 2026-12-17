@@ -13,6 +13,7 @@ export interface InvoiceTemplateMeta {
 
 export interface InvoiceItemForm {
   id: string;
+  productId?: string;
   description: string;
   hsn: string;
   quantity: number;

@@ -147,7 +147,7 @@ export const INITIAL_MOCK_INVOICE: InvoiceFormData = {
   },
   items: INITIAL_MOCK_ITEMS,
   additionalDiscount: 0,
-  shippingCharges: 1500,
+  shippingCharges: 0,
   notes:
     'Goods once sold will not be taken back without prior authorization. Warranty 12 months from delivery.',
   termsAndConditions:

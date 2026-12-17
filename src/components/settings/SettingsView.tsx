@@ -48,6 +48,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
   const [city, setCity] = useState(currentOrg?.city || '');
   const [state, setState] = useState(currentOrg?.state || '');
   const [pincode, setPincode] = useState(currentOrg?.pincode || '');
+  const [brandManagementEnabled, setBrandManagementEnabled] = useState(
+    Boolean(currentOrg?.brandManagementEnabled),
+  );
+  const [allowNegativeStock, setAllowNegativeStock] = useState(
+    Boolean(currentOrg?.allowNegativeStock),
+  );
+  const [bankName, setBankName] = useState(currentOrg?.bankName || '');
+  const [accountNumber, setAccountNumber] = useState(currentOrg?.accountNumber || '');
+  const [ifscCode, setIfscCode] = useState(currentOrg?.ifscCode || '');
+  const [branch, setBranch] = useState(currentOrg?.branch || '');
+  const [upiId, setUpiId] = useState(currentOrg?.upiId || '');
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [isSubmittingProfile, setIsSubmittingProfile] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -61,11 +72,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
   }, [activeTab, currentStatus, dispatch]);
 
   useEffect(() => {
-    if (currentStatus === 'succeeded' && currentOrg) {
-      setName((prev) => prev || currentOrg.name);
-      setGstin((prev) => prev || currentOrg.gstin);
+    if (currentOrg) {
+      setName(currentOrg.name || '');
+      setTradeName(currentOrg.tradeName || '');
+      setGstin(currentOrg.gstin || '');
+      setPan(currentOrg.pan || '');
+      setAddress(currentOrg.address || '');
+      setCity(currentOrg.city || '');
+      setState(currentOrg.state || '');
+      setPincode(currentOrg.pincode || '');
+      setBrandManagementEnabled(Boolean(currentOrg.brandManagementEnabled));
+      setAllowNegativeStock(Boolean(currentOrg.allowNegativeStock));
+      setBankName(currentOrg.bankName || '');
+      setAccountNumber(currentOrg.accountNumber || '');
+      setIfscCode(currentOrg.ifscCode || '');
+      setBranch(currentOrg.branch || '');
+      setUpiId(currentOrg.upiId || '');
     }
-  }, [currentStatus, currentOrg]);
+  }, [currentOrg]);
 
   // Invite user state
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
@@ -105,6 +129,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
           city,
           state,
           pincode,
+          brandManagementEnabled,
+          allowNegativeStock,
+          bankName,
+          accountNumber,
+          ifscCode,
+          branch,
+          upiId,
         });
         setSavedSuccess(true);
         setTimeout(() => setSavedSuccess(false), 2500);
@@ -371,6 +402,103 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
                   className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono focus:outline-none focus:border-slate-900"
                 />
               </div>
+            </div>
+
+            <div className="pt-4 border-t border-slate-200 space-y-3">
+              <div className="text-xs font-semibold text-slate-800">
+                Bank Details (Displayed on Tax Invoices)
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Bank Name</label>
+                  <input
+                    type="text"
+                    value={bankName}
+                    onChange={(e) => setBankName(e.target.value)}
+                    placeholder="e.g. HDFC Bank"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Account Number</label>
+                  <input
+                    type="text"
+                    value={accountNumber}
+                    onChange={(e) => setAccountNumber(e.target.value)}
+                    placeholder="e.g. 50200012345678"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono focus:outline-none focus:border-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">IFSC Code</label>
+                  <input
+                    type="text"
+                    maxLength={11}
+                    value={ifscCode}
+                    onChange={(e) => setIfscCode(e.target.value.toUpperCase())}
+                    placeholder="e.g. HDFC0000060"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono uppercase focus:outline-none focus:border-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Branch</label>
+                  <input
+                    type="text"
+                    value={branch}
+                    onChange={(e) => setBranch(e.target.value)}
+                    placeholder="e.g. Mumbai Main Branch"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-medium text-slate-700 mb-1">UPI ID (Optional)</label>
+                  <input
+                    type="text"
+                    value={upiId}
+                    onChange={(e) => setUpiId(e.target.value)}
+                    placeholder="e.g. business@hdfcbank"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono focus:outline-none focus:border-slate-900"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-slate-200 space-y-3">
+              <div className="text-xs font-semibold text-slate-800">
+                Modules &amp; Inventory Preferences
+              </div>
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={brandManagementEnabled}
+                  onChange={(e) => setBrandManagementEnabled(e.target.checked)}
+                  className="mt-0.5 rounded-xs border-slate-300"
+                />
+                <span>
+                  <span className="block text-xs font-medium text-slate-900">
+                    Enable Brand Management Module
+                  </span>
+                  <span className="block text-[11px] text-slate-500">
+                    Allows managing brands and assigning optional brands to products. Disabling preserves existing data.
+                  </span>
+                </span>
+              </label>
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={allowNegativeStock}
+                  onChange={(e) => setAllowNegativeStock(e.target.checked)}
+                  className="mt-0.5 rounded-xs border-slate-300"
+                />
+                <span>
+                  <span className="block text-xs font-medium text-slate-900">
+                    Allow Negative Stock
+                  </span>
+                  <span className="block text-[11px] text-slate-500">
+                    Permit stock-out or sales invoices even when current stock is below zero.
+                  </span>
+                </span>
+              </label>
             </div>
 
             <div className="pt-4 border-t border-slate-200">

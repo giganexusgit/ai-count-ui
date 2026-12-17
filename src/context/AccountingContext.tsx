@@ -340,13 +340,14 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     }
   }, [activeOrganizationId, dispatch]);
 
-  // Fetch notifications when organization changes
+  // Fetch notifications when organization or user ID changes
+  const currentUserId = currentUser?.id;
   useEffect(() => {
-    if (activeOrganizationId && currentUser) {
-      void dispatch(fetchNotifications({ organizationId: activeOrganizationId, userId: currentUser.id }));
-      void dispatch(fetchUnreadCount({ organizationId: activeOrganizationId, userId: currentUser.id }));
+    if (activeOrganizationId && currentUserId) {
+      void dispatch(fetchNotifications({ organizationId: activeOrganizationId, userId: currentUserId }));
+      void dispatch(fetchUnreadCount({ organizationId: activeOrganizationId, userId: currentUserId }));
     }
-  }, [activeOrganizationId, currentUser, dispatch]);
+  }, [activeOrganizationId, currentUserId, dispatch]);
 
   const categoryNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -481,13 +482,35 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const updateOrganization = (orgIdOrData: string | Partial<Organization>, data?: Partial<Organization>) => {
     const payload = typeof orgIdOrData === 'string' ? (data || {}) : orgIdOrData;
 
-    // The backend PATCH /organizations/current contract only accepts
-    // name, slug, business_type, gstin, email, phone, website, logo_url.
-    // Other UI fields (address, city, state, PIN, PAN) are not supported by
-    // the backend yet and are intentionally not sent.
     const requestPayload: UpdateOrganizationRequest = {
       ...(typeof payload.name === 'string' && payload.name.trim() ? { name: payload.name.trim() } : {}),
-      ...(typeof payload.gstin === 'string' && payload.gstin.trim() ? { gstin: payload.gstin.trim() } : {}),
+      ...(typeof payload.tradeName === 'string' ? { trade_name: payload.tradeName.trim() } : {}),
+      ...(typeof payload.gstin === 'string' ? { gstin: payload.gstin.trim() } : {}),
+      ...(typeof payload.pan === 'string' ? { pan: payload.pan.trim() } : {}),
+      ...(typeof payload.address === 'string' ? { address: payload.address.trim() } : {}),
+      ...(typeof payload.city === 'string' ? { city: payload.city.trim() } : {}),
+      ...(typeof payload.state === 'string' ? { state: payload.state.trim() } : {}),
+      ...(typeof payload.stateCode === 'string' ? { state_code: payload.stateCode.trim() } : {}),
+      ...(typeof payload.pincode === 'string' ? { pincode: payload.pincode.trim() } : {}),
+      ...(typeof payload.gstStatus === 'string' ? { gst_status: payload.gstStatus.trim() } : {}),
+      ...(typeof payload.taxpayerType === 'string' ? { taxpayer_type: payload.taxpayerType.trim() } : {}),
+      ...(typeof payload.businessConstitution === 'string'
+        ? { business_constitution: payload.businessConstitution.trim() }
+        : {}),
+      ...(typeof payload.gstRegistrationDate === 'string'
+        ? { gst_registration_date: payload.gstRegistrationDate.trim() }
+        : {}),
+      ...(typeof payload.brandManagementEnabled === 'boolean'
+        ? { brand_management_enabled: payload.brandManagementEnabled }
+        : {}),
+      ...(typeof payload.allowNegativeStock === 'boolean'
+        ? { allow_negative_stock: payload.allowNegativeStock }
+        : {}),
+      ...(typeof payload.bankName === 'string' ? { bank_name: payload.bankName.trim() } : {}),
+      ...(typeof payload.accountNumber === 'string' ? { account_number: payload.accountNumber.trim() } : {}),
+      ...(typeof payload.ifscCode === 'string' ? { ifsc_code: payload.ifscCode.trim() } : {}),
+      ...(typeof payload.branch === 'string' ? { branch: payload.branch.trim() } : {}),
+      ...(typeof payload.upiId === 'string' ? { upi_id: payload.upiId.trim() } : {}),
       ...(typeof payload.email === 'string' && payload.email.trim() ? { email: payload.email.trim() } : {}),
       ...(typeof payload.phone === 'string' && payload.phone.trim() ? { phone: payload.phone.trim() } : {}),
     };

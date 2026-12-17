@@ -19,6 +19,8 @@ import purchasesReducer from '../features/purchases/purchasesSlice';
 import expensesReducer from '../features/expenses/expensesSlice';
 import notificationsReducer from '../features/notifications/notificationsSlice';
 import adminReducer from '../features/admin/adminSlice';
+import brandsReducer from '../features/brands/brandsSlice';
+import inventoryReducer from '../features/inventory/inventorySlice';
 
 export const store = configureStore({
   reducer: {
@@ -42,6 +44,8 @@ export const store = configureStore({
     ai: aiReducer,
     notifications: notificationsReducer,
     admin: adminReducer,
+    brands: brandsReducer,
+    inventory: inventoryReducer,
   },
 });
 

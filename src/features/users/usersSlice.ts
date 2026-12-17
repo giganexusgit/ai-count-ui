@@ -18,15 +18,25 @@ const initialState: UsersState = {
 
 export const fetchCurrentUserProfile = createAsyncThunk<
   UserProfile,
-  void,
+  { force?: boolean } | void,
   { rejectValue: ApiError }
->('users/fetchCurrentUserProfile', async (_, { rejectWithValue }) => {
-  try {
-    return await usersApi.getCurrentProfile();
-  } catch (error) {
-    return rejectWithValue(error as ApiError);
-  }
-});
+>(
+  'users/fetchCurrentUserProfile',
+  async (_, { rejectWithValue }) => {
+    try {
+      return await usersApi.getCurrentProfile();
+    } catch (error) {
+      return rejectWithValue(error as ApiError);
+    }
+  },
+  {
+    condition: (arg, { getState }) => {
+      if (arg && arg.force) return true;
+      const { status } = (getState() as { users: UsersState }).users;
+      return status !== 'loading' && status !== 'succeeded';
+    },
+  },
+);
 
 export const updateCurrentUserProfile = createAsyncThunk<
   UserProfile,

@@ -15,8 +15,25 @@ export const customersApi = {
     return unwrapApiResponse<Customer>(response.data);
   },
   async list(params?: { page?: number; limit?: number; search?: string }): Promise<CustomerListResponse> {
-    const response = await apiClient.get('/customers', { params });
-    return unwrapApiResponse<CustomerListResponse>(response.data);
+    if (params?.page !== undefined || params?.limit !== undefined) {
+      const response = await apiClient.get('/customers', { params });
+      return unwrapApiResponse<CustomerListResponse>(response.data);
+    }
+    const all: Customer[] = [];
+    let page = 1;
+    let total = 0;
+    const limit = 100;
+    do {
+      const response = await apiClient.get('/customers', {
+        params: { ...params, page, limit },
+      });
+      const res = unwrapApiResponse<CustomerListResponse>(response.data);
+      total = res.total;
+      all.push(...res.data);
+      if (res.data.length < limit) break;
+      page++;
+    } while (all.length < total);
+    return { data: all, total, page: 1, limit: all.length || limit };
   },
   async get(id: string): Promise<Customer> {
     const response = await apiClient.get(`/customers/${id}`);

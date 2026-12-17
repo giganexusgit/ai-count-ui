@@ -5,6 +5,11 @@ import {
   selectOrganization,
   clearOrganizations,
 } from '../organizations/organizationsSlice';
+import {
+  recordStockAdjustment,
+  recordStockIn,
+  recordStockOut,
+} from '../inventory/inventorySlice';
 import type { Product, ProductListResponse, CreateProductDto, UpdateProductDto } from '../../api/productsTypes';
 
 export interface ProductsState {
@@ -13,6 +18,7 @@ export interface ProductsState {
   page: number;
   limit: number;
   loading: boolean;
+  status: 'idle' | 'loading' | 'succeeded' | 'failed';
   error?: string;
 }
 
@@ -22,6 +28,7 @@ const initialState: ProductsState = {
   page: 1,
   limit: 10,
   loading: false,
+  status: 'idle',
 };
 
 export const createProduct = createAsyncThunk('products/create', async (payload: CreateProductDto) => {
@@ -29,10 +36,17 @@ export const createProduct = createAsyncThunk('products/create', async (payload:
 });
 
 // ThunkArg typed as void so dispatch(fetchProducts()) works without strictNullChecks.
-export const fetchProducts = createAsyncThunk<ProductListResponse, void>(
+export const fetchProducts = createAsyncThunk<ProductListResponse, { force?: boolean } | void>(
   'products/fetchAll',
   async () => {
     return await productsApi.list();
+  },
+  {
+    condition: (arg, { getState }) => {
+      if (arg && arg.force) return true;
+      const { status } = (getState() as { products: ProductsState }).products;
+      return status !== 'loading' && status !== 'succeeded';
+    },
   },
 );
 
@@ -74,10 +88,12 @@ const productsSlice = createSlice({
     // List
     builder.addCase(fetchProducts.pending, (state) => {
       state.loading = true;
+      state.status = 'loading';
     });
     builder.addCase(fetchProducts.fulfilled, (state, action) => {
       const data = action.payload as ProductListResponse;
       state.loading = false;
+      state.status = 'succeeded';
       state.items = data.data;
       state.total = data.total;
       state.page = data.page;
@@ -85,6 +101,7 @@ const productsSlice = createSlice({
     });
     builder.addCase(fetchProducts.rejected, (state, action) => {
       state.loading = false;
+      state.status = 'failed';
       state.error = action.error.message;
     });
     // Get by ID
@@ -129,6 +146,25 @@ const productsSlice = createSlice({
     builder.addCase(deleteProduct.rejected, (state, action) => {
       state.loading = false;
       state.error = action.error.message;
+    });
+    // Sync stock balance when inventory movements occur
+    const syncProductStock = (
+      state: ProductsState,
+      movement: { productId: string; balanceAfter: number },
+    ) => {
+      const target = state.items.find((p) => p.id === movement.productId);
+      if (target) {
+        target.currentStock = movement.balanceAfter;
+      }
+    };
+    builder.addCase(recordStockIn.fulfilled, (state, action) => {
+      syncProductStock(state, action.payload);
+    });
+    builder.addCase(recordStockOut.fulfilled, (state, action) => {
+      syncProductStock(state, action.payload);
+    });
+    builder.addCase(recordStockAdjustment.fulfilled, (state, action) => {
+      syncProductStock(state, action.payload);
     });
   },
 });
