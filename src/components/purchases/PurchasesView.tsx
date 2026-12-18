@@ -313,8 +313,9 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
       if (b) set.add(b);
     }
     if (set.size === 0) {
-      set.add('Bridgestone');
-      set.add('Continental');
+      ['Amaron', 'BKT', 'Bridgestone', 'Continental', 'Exide', 'Michelin', 'PowerZone', 'Thyros', 'Zenova'].forEach((b) =>
+        set.add(b),
+      );
     }
     return Array.from(set).sort();
   }, [productsState.items]);
@@ -366,14 +367,19 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
 
     setSelectedCatalogProduct(prod);
     const qty = Math.max(1, parseFloat(billQuantity) || 1);
-    const initialGst = Number(prod.gstRate || prod.taxRate?.rate || 18);
-    const rawPrice = Number(prod.dealerPrice ?? prod.purchasePrice ?? prod.rcp ?? prod.salePrice ?? 0);
+    const initialGst = Number(prod.gstRate || prod.taxRate?.rate || (prod.productCategory === 'Batteries' ? 28 : 18));
+    const usesExclusiveNlp = prod.nlp != null && prod.dealerPrice == null;
+    const rawPrice = Number(
+      prod.dealerPrice ?? prod.nlp ?? prod.purchasePrice ?? prod.retailerPrice ?? prod.rcp ?? prod.salePrice ?? 0,
+    );
     const initialRate =
-      prod.priceIncludesGst && initialGst > 0
+      !usesExclusiveNlp && prod.priceIncludesGst && initialGst > 0
         ? Math.round((rawPrice / (1 + initialGst / 100)) * 100) / 100
         : rawPrice;
 
-    setSelectedProductHsn(prod.hsn || prod.taxRate?.hsnCode || '40111010');
+    setSelectedProductHsn(
+      prod.hsn || prod.taxRate?.hsnCode || (prod.productCategory === 'Batteries' ? '85071000' : '40111010'),
+    );
     setGstRate(String(initialGst));
     setUnitExclusiveRate(initialRate);
     if (initialRate > 0) {
@@ -1279,7 +1285,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
 
                 <div ref={catalogBoxRef} className="relative">
                   <label className="block font-medium text-slate-700 mb-1">
-                    Select Tyre Size &amp; Product
+                    Select Product (Tyre / Battery / Item)
                   </label>
                   <button
                     type="button"
@@ -1293,7 +1299,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                               ? ` [${selectedCatalogProduct.manufacturerProductCode || selectedCatalogProduct.materialCode}]`
                               : ''
                           }`
-                        : 'Search tyre size (195/65R15), pattern, or code...'}
+                        : 'Search tyre size (195/65R15), battery code, capacity, or brand...'}
                     </span>
                     <span className="flex items-center gap-1 shrink-0 text-slate-400">
                       {selectedCatalogProduct && (
@@ -1334,7 +1340,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                               setTyreSizeSearch('');
                             }
                           }}
-                          placeholder="Search size (195/65 R15), pattern, code..."
+                          placeholder="Search size, battery code, capacity, brand..."
                           className="w-full bg-transparent text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none"
                         />
                         {catalogSearching && (
@@ -1360,6 +1366,8 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                           catalogSearchResults.map((p) => {
                             const code = p.manufacturerProductCode || p.materialCode || p.sku;
                             const isSelected = p.id === selectedCatalogProduct?.id;
+                            const isBattery = p.productCategory === 'Batteries' || Boolean(p.batteryCapacity);
+                            const listPrice = Number(p.dealerPrice ?? p.retailerPrice ?? p.rcp ?? p.salePrice ?? 0);
                             return (
                               <button
                                 key={p.id}
@@ -1376,14 +1384,29 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                                 <div className="min-w-0">
                                   <div className="text-xs text-slate-900 truncate">{p.name}</div>
                                   <div className="text-[10px] font-mono text-slate-500 truncate">
-                                    {[p.brandName || p.brand?.name, p.pattern, p.liSi, code ? `Code: ${code}` : '']
+                                    {(isBattery
+                                      ? [
+                                          p.brandName || p.brand?.name,
+                                          p.productSeries,
+                                          p.batteryCapacity,
+                                          p.warrantySummary ? `Warr: ${p.warrantySummary}` : '',
+                                          code ? `Code: ${code}` : '',
+                                        ]
+                                      : [
+                                          p.brandName || p.brand?.name,
+                                          p.pattern,
+                                          p.fitmentPosition,
+                                          p.liSi,
+                                          code ? `Code: ${code}` : '',
+                                        ]
+                                    )
                                       .filter(Boolean)
                                       .join(' · ')}
                                   </div>
                                 </div>
-                                {p.rcp && (
+                                {listPrice > 0 && (
                                   <span className="text-xs font-mono font-semibold text-slate-900 shrink-0">
-                                    {formatINR(Number(p.rcp), false)}
+                                    {formatINR(listPrice, false)}
                                   </span>
                                 )}
                               </button>
@@ -1396,16 +1419,67 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                 </div>
 
                 {selectedCatalogProduct && (
-                  <div className="text-[11px] font-mono text-slate-600 flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200">
-                    <span>
-                      HSN: <strong>{selectedProductHsn || '40111010'}</strong>
-                      {selectedCatalogProduct.tyreSize ? ` · Size: ${selectedCatalogProduct.tyreSize}` : ''}
-                      {selectedCatalogProduct.pattern ? ` · Pattern: ${selectedCatalogProduct.pattern}` : ''}
-                    </span>
-                    {unitExclusiveRate !== null && (
+                  <div className="text-[11px] font-mono text-slate-600 space-y-1.5 pt-2 border-t border-slate-200">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span>
-                        Base Rate: <strong>{formatINR(unitExclusiveRate)}</strong>/unit
+                        HSN: <strong>{selectedProductHsn || (selectedCatalogProduct.productCategory === 'Batteries' ? '85071000' : '40111010')}</strong>
+                        {selectedCatalogProduct.productSeries ? ` · Series: ${selectedCatalogProduct.productSeries}` : ''}
+                        {selectedCatalogProduct.batteryCapacity ? ` · Capacity: ${selectedCatalogProduct.batteryCapacity}` : ''}
+                        {selectedCatalogProduct.warrantySummary ? ` · Warranty: ${selectedCatalogProduct.warrantySummary}` : ''}
+                        {selectedCatalogProduct.tyreSize ? ` · Size: ${selectedCatalogProduct.tyreSize}` : ''}
+                        {selectedCatalogProduct.fitmentPosition ? ` · Pos: ${selectedCatalogProduct.fitmentPosition}` : ''}
+                        {selectedCatalogProduct.pattern ? ` · Pattern: ${selectedCatalogProduct.pattern}` : ''}
                       </span>
+                      {unitExclusiveRate !== null && (
+                        <span>
+                          Base Rate: <strong>{formatINR(unitExclusiveRate)}</strong>/unit
+                        </span>
+                      )}
+                    </div>
+
+                    {(selectedCatalogProduct.basicPrice != null ||
+                      selectedCatalogProduct.tubePrice != null ||
+                      selectedCatalogProduct.eprCharges != null ||
+                      selectedCatalogProduct.nlp != null ||
+                      selectedCatalogProduct.dealerPrice != null ||
+                      selectedCatalogProduct.retailerPrice != null ||
+                      selectedCatalogProduct.rcp != null ||
+                      selectedCatalogProduct.mrp != null) && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-slate-500">Use Price:</span>
+                        {(
+                          [
+                            selectedCatalogProduct.nlp != null ? { label: `NLP ₹${selectedCatalogProduct.nlp}`, raw: Number(selectedCatalogProduct.nlp), incl: false } : null,
+                            selectedCatalogProduct.dealerPrice != null ? { label: `DP ₹${selectedCatalogProduct.dealerPrice}`, raw: Number(selectedCatalogProduct.dealerPrice), incl: Boolean(selectedCatalogProduct.priceIncludesGst) } : null,
+                            selectedCatalogProduct.retailerPrice != null ? { label: `Retailer ₹${selectedCatalogProduct.retailerPrice}`, raw: Number(selectedCatalogProduct.retailerPrice), incl: Boolean(selectedCatalogProduct.priceIncludesGst) } : null,
+                            selectedCatalogProduct.rcp != null ? { label: `RCP ₹${selectedCatalogProduct.rcp}`, raw: Number(selectedCatalogProduct.rcp), incl: Boolean(selectedCatalogProduct.priceIncludesGst) } : null,
+                            selectedCatalogProduct.mrp != null ? { label: `MRP ₹${selectedCatalogProduct.mrp}`, raw: Number(selectedCatalogProduct.mrp), incl: Boolean(selectedCatalogProduct.priceIncludesGst) } : null,
+                          ].filter(Boolean) as Array<{ label: string; raw: number; incl: boolean }>
+                        ).map((tier) => (
+                          <button
+                            key={tier.label}
+                            type="button"
+                            onClick={() => {
+                              const g = Number(gstRate) || 0;
+                              const excl = tier.incl && g > 0 ? Math.round((tier.raw / (1 + g / 100)) * 100) / 100 : tier.raw;
+                              const qty = Math.max(1, parseFloat(billQuantity) || 1);
+                              setUnitExclusiveRate(excl);
+                              setTaxableAmount(String(Math.round(qty * excl * 100) / 100));
+                            }}
+                            className="px-2 py-0.5 border border-slate-300 bg-white hover:bg-slate-900 hover:text-white rounded-xs text-[10px] transition-colors"
+                          >
+                            {tier.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {(selectedCatalogProduct.fitmentGuide || selectedCatalogProduct.offerNotes) && (
+                      <div className="text-[10px] text-slate-500">
+                        {selectedCatalogProduct.fitmentGuide
+                          ? `Fitment: ${selectedCatalogProduct.fitmentGuide}`
+                          : selectedCatalogProduct.offerNotes}
+                      </div>
                     )}
                   </div>
                 )}

@@ -68,6 +68,34 @@ const emptyProductForm = {
   purchasePrice: '',
   unit: 'Pieces',
   openingStock: '0',
+  hsn: '',
+  gstRate: '',
+  brandName: '',
+  productCategory: '',
+  vehicleCategory: '',
+  productSeries: '',
+  tyreSize: '',
+  fitmentPosition: '',
+  fitmentGuide: '',
+  pattern: '',
+  liSi: '',
+  tyreType: '',
+  batteryCapacity: '',
+  warrantySummary: '',
+  warrantyFreeMonths: '',
+  warrantyProrataMonths: '',
+  isFactoryActivated: false,
+  basicPrice: '',
+  tubePrice: '',
+  eprCharges: '',
+  nlp: '',
+  dealerPrice: '',
+  retailerPrice: '',
+  rcp: '',
+  mrp: '',
+  priceIncludesGst: false,
+  priceListEffectiveDate: '',
+  offerNotes: '',
 };
 const emptyBrandForm = { name: '', description: '' };
 const emptyStockForm = {
@@ -112,6 +140,7 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
   const [productForm, setProductForm] = useState(emptyProductForm);
   const [productError, setProductError] = useState('');
   const [productSubmitting, setProductSubmitting] = useState(false);
+  const [showProductSpecs, setShowProductSpecs] = useState(false);
 
   // Brand form state
   const [isBrandModalOpen, setIsBrandModalOpen] = useState(false);
@@ -224,7 +253,36 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
       purchasePrice: p.purchasePrice != null ? String(p.purchasePrice) : '',
       unit: p.unit || 'Pieces',
       openingStock: String(p.currentStock ?? 0),
+      hsn: p.hsn ?? '',
+      gstRate: p.gstRate != null ? String(p.gstRate) : '',
+      brandName: p.brandName ?? '',
+      productCategory: p.productCategory ?? '',
+      vehicleCategory: p.vehicleCategory ?? '',
+      productSeries: p.productSeries ?? '',
+      tyreSize: p.tyreSize ?? '',
+      fitmentPosition: p.fitmentPosition ?? '',
+      fitmentGuide: p.fitmentGuide ?? '',
+      pattern: p.pattern ?? '',
+      liSi: p.liSi ?? '',
+      tyreType: p.tyreType ?? '',
+      batteryCapacity: p.batteryCapacity ?? '',
+      warrantySummary: p.warrantySummary ?? '',
+      warrantyFreeMonths: p.warrantyFreeMonths != null ? String(p.warrantyFreeMonths) : '',
+      warrantyProrataMonths: p.warrantyProrataMonths != null ? String(p.warrantyProrataMonths) : '',
+      isFactoryActivated: Boolean(p.isFactoryActivated),
+      basicPrice: p.basicPrice != null ? String(p.basicPrice) : '',
+      tubePrice: p.tubePrice != null ? String(p.tubePrice) : '',
+      eprCharges: p.eprCharges != null ? String(p.eprCharges) : '',
+      nlp: p.nlp != null ? String(p.nlp) : '',
+      dealerPrice: p.dealerPrice != null ? String(p.dealerPrice) : '',
+      retailerPrice: p.retailerPrice != null ? String(p.retailerPrice) : '',
+      rcp: p.rcp != null ? String(p.rcp) : '',
+      mrp: p.mrp != null ? String(p.mrp) : '',
+      priceIncludesGst: Boolean(p.priceIncludesGst),
+      priceListEffectiveDate: p.priceListEffectiveDate ?? '',
+      offerNotes: p.offerNotes ?? '',
     });
+    setShowProductSpecs(Boolean(p.productCategory || p.tyreSize || p.batteryCapacity));
     setProductError('');
     setIsProductModalOpen(true);
   };
@@ -242,6 +300,8 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
     setProductSubmitting(true);
     setProductError('');
     const salePriceNum = parseFloat(productForm.salePrice) || 0;
+    const optNum = (v: string) => (v.trim() !== '' && !Number.isNaN(Number(v)) ? parseFloat(v) : undefined);
+    const optInt = (v: string) => (v.trim() !== '' && !Number.isNaN(Number(v)) ? parseInt(v, 10) : undefined);
     const payload = {
       name: productForm.name.trim(),
       sku: productForm.sku.trim() || undefined,
@@ -250,9 +310,37 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
       brandId: brandManagementEnabled && productForm.brandId ? productForm.brandId : undefined,
       salePrice: salePriceNum,
       rate: salePriceNum,
-      purchasePrice: productForm.purchasePrice ? parseFloat(productForm.purchasePrice) : undefined,
+      purchasePrice: optNum(productForm.purchasePrice),
       unit: productForm.unit || 'Pieces',
       ...(editProductId ? {} : { openingStock: parseFloat(productForm.openingStock) || 0 }),
+      hsn: productForm.hsn.trim() || undefined,
+      gstRate: optNum(productForm.gstRate),
+      brandName: productForm.brandName.trim() || undefined,
+      productCategory: productForm.productCategory.trim() || undefined,
+      vehicleCategory: productForm.vehicleCategory.trim() || undefined,
+      productSeries: productForm.productSeries.trim() || undefined,
+      tyreSize: productForm.tyreSize.trim() || undefined,
+      fitmentPosition: productForm.fitmentPosition.trim() || undefined,
+      fitmentGuide: productForm.fitmentGuide.trim() || undefined,
+      pattern: productForm.pattern.trim() || undefined,
+      liSi: productForm.liSi.trim() || undefined,
+      tyreType: productForm.tyreType.trim() || undefined,
+      batteryCapacity: productForm.batteryCapacity.trim() || undefined,
+      warrantySummary: productForm.warrantySummary.trim() || undefined,
+      warrantyFreeMonths: optInt(productForm.warrantyFreeMonths),
+      warrantyProrataMonths: optInt(productForm.warrantyProrataMonths),
+      isFactoryActivated: productForm.productCategory === 'Batteries' ? productForm.isFactoryActivated : undefined,
+      basicPrice: optNum(productForm.basicPrice),
+      tubePrice: optNum(productForm.tubePrice),
+      eprCharges: optNum(productForm.eprCharges),
+      nlp: optNum(productForm.nlp),
+      dealerPrice: optNum(productForm.dealerPrice),
+      retailerPrice: optNum(productForm.retailerPrice),
+      rcp: optNum(productForm.rcp),
+      mrp: optNum(productForm.mrp),
+      priceIncludesGst: productForm.priceIncludesGst,
+      priceListEffectiveDate: productForm.priceListEffectiveDate || undefined,
+      offerNotes: productForm.offerNotes.trim() || undefined,
     };
     try {
       if (editProductId) {
@@ -1636,6 +1724,273 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
                 </div>
               </div>
 
+              <div className="border-t border-slate-200 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowProductSpecs((prev) => !prev)}
+                  className="text-xs font-semibold text-slate-700 hover:text-slate-950 underline"
+                >
+                  {showProductSpecs
+                    ? 'Hide Category Specifications & Price Breakdown'
+                    : '+ Category Specifications & Price Breakdown (Optional)'}
+                </button>
+              </div>
+
+              {showProductSpecs && (
+                <div className="space-y-3 p-3 bg-slate-50 border border-slate-200 rounded-xs max-h-64 overflow-y-auto">
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Product Type</label>
+                      <select
+                        value={productForm.productCategory}
+                        onChange={setProductField('productCategory')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs bg-white"
+                      >
+                        <option value="">General</option>
+                        <option value="Tyres">Tyres</option>
+                        <option value="Batteries">Batteries</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Segment (2W/4W)</label>
+                      <input
+                        type="text"
+                        placeholder="Scooter / MC / 2W / 4W"
+                        value={productForm.vehicleCategory}
+                        onChange={setProductField('vehicleCategory')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Series</label>
+                      <input
+                        type="text"
+                        placeholder="PRO / FLO / BLACK"
+                        value={productForm.productSeries}
+                        onChange={setProductField('productSeries')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Brand Name</label>
+                      <input
+                        type="text"
+                        placeholder="Michelin / Amaron / Exide"
+                        value={productForm.brandName}
+                        onChange={setProductField('brandName')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">HSN/SAC</label>
+                      <input
+                        type="text"
+                        placeholder="40111010 / 85071000"
+                        value={productForm.hsn}
+                        onChange={setProductField('hsn')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">GST %</label>
+                      <input
+                        type="number"
+                        step="any"
+                        min="0"
+                        placeholder="18"
+                        value={productForm.gstRate}
+                        onChange={setProductField('gstRate')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  {productForm.productCategory !== 'Batteries' && (
+                    <div className="space-y-2 pt-1 border-t border-slate-200">
+                      <div className="grid grid-cols-4 gap-2">
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Tyre Size</label>
+                          <input
+                            type="text"
+                            placeholder="90/100-10"
+                            value={productForm.tyreSize}
+                            onChange={setProductField('tyreSize')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Position</label>
+                          <input
+                            type="text"
+                            placeholder="F/R / Front / Rear"
+                            value={productForm.fitmentPosition}
+                            onChange={setProductField('fitmentPosition')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">LI / SI</label>
+                          <input
+                            type="text"
+                            placeholder="53J"
+                            value={productForm.liSi}
+                            onChange={setProductField('liSi')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">TL / TT</label>
+                          <input
+                            type="text"
+                            placeholder="TL / TT"
+                            value={productForm.tyreType}
+                            onChange={setProductField('tyreType')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Pattern</label>
+                          <input
+                            type="text"
+                            placeholder="PILOT STREET 2"
+                            value={productForm.pattern}
+                            onChange={setProductField('pattern')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Fitment Guide</label>
+                          <input
+                            type="text"
+                            placeholder="Activa, Dio, Pulsar..."
+                            value={productForm.fitmentGuide}
+                            onChange={setProductField('fitmentGuide')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {productForm.productCategory === 'Batteries' && (
+                    <div className="space-y-2 pt-1 border-t border-slate-200">
+                      <div className="grid grid-cols-4 gap-2">
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Capacity (Ah/VA)</label>
+                          <input
+                            type="text"
+                            placeholder="35 Ah / 800 VA"
+                            value={productForm.batteryCapacity}
+                            onChange={setProductField('batteryCapacity')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Warranty</label>
+                          <input
+                            type="text"
+                            placeholder="60 (30+30) / 42F+35P"
+                            value={productForm.warrantySummary}
+                            onChange={setProductField('warrantySummary')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Free (Mo)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={productForm.warrantyFreeMonths}
+                            onChange={setProductField('warrantyFreeMonths')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Pro-Rata (Mo)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={productForm.warrantyProrataMonths}
+                            onChange={setProductField('warrantyProrataMonths')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                      </div>
+                      <label className="inline-flex items-center gap-2 text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={productForm.isFactoryActivated}
+                          onChange={(e) =>
+                            setProductForm((prev) => ({
+                              ...prev,
+                              isFactoryActivated: e.target.checked,
+                            }))
+                          }
+                        />
+                        <span>Factory Activated / Fully Charged</span>
+                      </label>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-4 gap-2 pt-1 border-t border-slate-200">
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Basic Price</label>
+                      <input type="number" step="any" min="0" value={productForm.basicPrice} onChange={setProductField('basicPrice')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Tube Price</label>
+                      <input type="number" step="any" min="0" value={productForm.tubePrice} onChange={setProductField('tubePrice')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">EPR Charges</label>
+                      <input type="number" step="any" min="0" value={productForm.eprCharges} onChange={setProductField('eprCharges')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">NLP</label>
+                      <input type="number" step="any" min="0" value={productForm.nlp} onChange={setProductField('nlp')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Dealer Price</label>
+                      <input type="number" step="any" min="0" value={productForm.dealerPrice} onChange={setProductField('dealerPrice')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Retailer Price</label>
+                      <input type="number" step="any" min="0" value={productForm.retailerPrice} onChange={setProductField('retailerPrice')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">RCP</label>
+                      <input type="number" step="any" min="0" value={productForm.rcp} onChange={setProductField('rcp')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">MRP</label>
+                      <input type="number" step="any" min="0" value={productForm.mrp} onChange={setProductField('mrp')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 items-center">
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Effective Date</label>
+                      <input type="date" value={productForm.priceListEffectiveDate} onChange={setProductField('priceListEffectiveDate')} className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <label className="inline-flex items-center gap-2 text-slate-700 pt-4">
+                      <input
+                        type="checkbox"
+                        checked={productForm.priceIncludesGst}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({ ...prev, priceIncludesGst: e.target.checked }))
+                        }
+                      />
+                      <span>Price Includes GST</span>
+                    </label>
+                  </div>
+                </div>
+              )}
+
               <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
                 <button
                   type="button"
@@ -1701,6 +2056,273 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
                   className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
                 />
               </div>
+              <div className="border-t border-slate-200 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowProductSpecs((prev) => !prev)}
+                  className="text-xs font-semibold text-slate-700 hover:text-slate-950 underline"
+                >
+                  {showProductSpecs
+                    ? 'Hide Category Specifications & Price Breakdown'
+                    : '+ Category Specifications & Price Breakdown (Optional)'}
+                </button>
+              </div>
+
+              {showProductSpecs && (
+                <div className="space-y-3 p-3 bg-slate-50 border border-slate-200 rounded-xs max-h-64 overflow-y-auto">
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Product Type</label>
+                      <select
+                        value={productForm.productCategory}
+                        onChange={setProductField('productCategory')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs bg-white"
+                      >
+                        <option value="">General</option>
+                        <option value="Tyres">Tyres</option>
+                        <option value="Batteries">Batteries</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Segment (2W/4W)</label>
+                      <input
+                        type="text"
+                        placeholder="Scooter / MC / 2W / 4W"
+                        value={productForm.vehicleCategory}
+                        onChange={setProductField('vehicleCategory')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Series</label>
+                      <input
+                        type="text"
+                        placeholder="PRO / FLO / BLACK"
+                        value={productForm.productSeries}
+                        onChange={setProductField('productSeries')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Brand Name</label>
+                      <input
+                        type="text"
+                        placeholder="Michelin / Amaron / Exide"
+                        value={productForm.brandName}
+                        onChange={setProductField('brandName')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">HSN/SAC</label>
+                      <input
+                        type="text"
+                        placeholder="40111010 / 85071000"
+                        value={productForm.hsn}
+                        onChange={setProductField('hsn')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">GST %</label>
+                      <input
+                        type="number"
+                        step="any"
+                        min="0"
+                        placeholder="18"
+                        value={productForm.gstRate}
+                        onChange={setProductField('gstRate')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  {productForm.productCategory !== 'Batteries' && (
+                    <div className="space-y-2 pt-1 border-t border-slate-200">
+                      <div className="grid grid-cols-4 gap-2">
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Tyre Size</label>
+                          <input
+                            type="text"
+                            placeholder="90/100-10"
+                            value={productForm.tyreSize}
+                            onChange={setProductField('tyreSize')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Position</label>
+                          <input
+                            type="text"
+                            placeholder="F/R / Front / Rear"
+                            value={productForm.fitmentPosition}
+                            onChange={setProductField('fitmentPosition')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">LI / SI</label>
+                          <input
+                            type="text"
+                            placeholder="53J"
+                            value={productForm.liSi}
+                            onChange={setProductField('liSi')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">TL / TT</label>
+                          <input
+                            type="text"
+                            placeholder="TL / TT"
+                            value={productForm.tyreType}
+                            onChange={setProductField('tyreType')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Pattern</label>
+                          <input
+                            type="text"
+                            placeholder="PILOT STREET 2"
+                            value={productForm.pattern}
+                            onChange={setProductField('pattern')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Fitment Guide</label>
+                          <input
+                            type="text"
+                            placeholder="Activa, Dio, Pulsar..."
+                            value={productForm.fitmentGuide}
+                            onChange={setProductField('fitmentGuide')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {productForm.productCategory === 'Batteries' && (
+                    <div className="space-y-2 pt-1 border-t border-slate-200">
+                      <div className="grid grid-cols-4 gap-2">
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Capacity (Ah/VA)</label>
+                          <input
+                            type="text"
+                            placeholder="35 Ah / 800 VA"
+                            value={productForm.batteryCapacity}
+                            onChange={setProductField('batteryCapacity')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Warranty</label>
+                          <input
+                            type="text"
+                            placeholder="60 (30+30) / 42F+35P"
+                            value={productForm.warrantySummary}
+                            onChange={setProductField('warrantySummary')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Free (Mo)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={productForm.warrantyFreeMonths}
+                            onChange={setProductField('warrantyFreeMonths')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Pro-Rata (Mo)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={productForm.warrantyProrataMonths}
+                            onChange={setProductField('warrantyProrataMonths')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                      </div>
+                      <label className="inline-flex items-center gap-2 text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={productForm.isFactoryActivated}
+                          onChange={(e) =>
+                            setProductForm((prev) => ({
+                              ...prev,
+                              isFactoryActivated: e.target.checked,
+                            }))
+                          }
+                        />
+                        <span>Factory Activated / Fully Charged</span>
+                      </label>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-4 gap-2 pt-1 border-t border-slate-200">
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Basic Price</label>
+                      <input type="number" step="any" min="0" value={productForm.basicPrice} onChange={setProductField('basicPrice')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Tube Price</label>
+                      <input type="number" step="any" min="0" value={productForm.tubePrice} onChange={setProductField('tubePrice')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">EPR Charges</label>
+                      <input type="number" step="any" min="0" value={productForm.eprCharges} onChange={setProductField('eprCharges')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">NLP</label>
+                      <input type="number" step="any" min="0" value={productForm.nlp} onChange={setProductField('nlp')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Dealer Price</label>
+                      <input type="number" step="any" min="0" value={productForm.dealerPrice} onChange={setProductField('dealerPrice')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Retailer Price</label>
+                      <input type="number" step="any" min="0" value={productForm.retailerPrice} onChange={setProductField('retailerPrice')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">RCP</label>
+                      <input type="number" step="any" min="0" value={productForm.rcp} onChange={setProductField('rcp')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">MRP</label>
+                      <input type="number" step="any" min="0" value={productForm.mrp} onChange={setProductField('mrp')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 items-center">
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Effective Date</label>
+                      <input type="date" value={productForm.priceListEffectiveDate} onChange={setProductField('priceListEffectiveDate')} className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <label className="inline-flex items-center gap-2 text-slate-700 pt-4">
+                      <input
+                        type="checkbox"
+                        checked={productForm.priceIncludesGst}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({ ...prev, priceIncludesGst: e.target.checked }))
+                        }
+                      />
+                      <span>Price Includes GST</span>
+                    </label>
+                  </div>
+                </div>
+              )}
+
               <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
                 <button
                   type="button"
@@ -1827,6 +2449,273 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
                   className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
                 />
               </div>
+              <div className="border-t border-slate-200 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowProductSpecs((prev) => !prev)}
+                  className="text-xs font-semibold text-slate-700 hover:text-slate-950 underline"
+                >
+                  {showProductSpecs
+                    ? 'Hide Category Specifications & Price Breakdown'
+                    : '+ Category Specifications & Price Breakdown (Optional)'}
+                </button>
+              </div>
+
+              {showProductSpecs && (
+                <div className="space-y-3 p-3 bg-slate-50 border border-slate-200 rounded-xs max-h-64 overflow-y-auto">
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Product Type</label>
+                      <select
+                        value={productForm.productCategory}
+                        onChange={setProductField('productCategory')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs bg-white"
+                      >
+                        <option value="">General</option>
+                        <option value="Tyres">Tyres</option>
+                        <option value="Batteries">Batteries</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Segment (2W/4W)</label>
+                      <input
+                        type="text"
+                        placeholder="Scooter / MC / 2W / 4W"
+                        value={productForm.vehicleCategory}
+                        onChange={setProductField('vehicleCategory')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Series</label>
+                      <input
+                        type="text"
+                        placeholder="PRO / FLO / BLACK"
+                        value={productForm.productSeries}
+                        onChange={setProductField('productSeries')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Brand Name</label>
+                      <input
+                        type="text"
+                        placeholder="Michelin / Amaron / Exide"
+                        value={productForm.brandName}
+                        onChange={setProductField('brandName')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">HSN/SAC</label>
+                      <input
+                        type="text"
+                        placeholder="40111010 / 85071000"
+                        value={productForm.hsn}
+                        onChange={setProductField('hsn')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">GST %</label>
+                      <input
+                        type="number"
+                        step="any"
+                        min="0"
+                        placeholder="18"
+                        value={productForm.gstRate}
+                        onChange={setProductField('gstRate')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  {productForm.productCategory !== 'Batteries' && (
+                    <div className="space-y-2 pt-1 border-t border-slate-200">
+                      <div className="grid grid-cols-4 gap-2">
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Tyre Size</label>
+                          <input
+                            type="text"
+                            placeholder="90/100-10"
+                            value={productForm.tyreSize}
+                            onChange={setProductField('tyreSize')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Position</label>
+                          <input
+                            type="text"
+                            placeholder="F/R / Front / Rear"
+                            value={productForm.fitmentPosition}
+                            onChange={setProductField('fitmentPosition')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">LI / SI</label>
+                          <input
+                            type="text"
+                            placeholder="53J"
+                            value={productForm.liSi}
+                            onChange={setProductField('liSi')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">TL / TT</label>
+                          <input
+                            type="text"
+                            placeholder="TL / TT"
+                            value={productForm.tyreType}
+                            onChange={setProductField('tyreType')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Pattern</label>
+                          <input
+                            type="text"
+                            placeholder="PILOT STREET 2"
+                            value={productForm.pattern}
+                            onChange={setProductField('pattern')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Fitment Guide</label>
+                          <input
+                            type="text"
+                            placeholder="Activa, Dio, Pulsar..."
+                            value={productForm.fitmentGuide}
+                            onChange={setProductField('fitmentGuide')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {productForm.productCategory === 'Batteries' && (
+                    <div className="space-y-2 pt-1 border-t border-slate-200">
+                      <div className="grid grid-cols-4 gap-2">
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Capacity (Ah/VA)</label>
+                          <input
+                            type="text"
+                            placeholder="35 Ah / 800 VA"
+                            value={productForm.batteryCapacity}
+                            onChange={setProductField('batteryCapacity')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Warranty</label>
+                          <input
+                            type="text"
+                            placeholder="60 (30+30) / 42F+35P"
+                            value={productForm.warrantySummary}
+                            onChange={setProductField('warrantySummary')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Free (Mo)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={productForm.warrantyFreeMonths}
+                            onChange={setProductField('warrantyFreeMonths')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Pro-Rata (Mo)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={productForm.warrantyProrataMonths}
+                            onChange={setProductField('warrantyProrataMonths')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                      </div>
+                      <label className="inline-flex items-center gap-2 text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={productForm.isFactoryActivated}
+                          onChange={(e) =>
+                            setProductForm((prev) => ({
+                              ...prev,
+                              isFactoryActivated: e.target.checked,
+                            }))
+                          }
+                        />
+                        <span>Factory Activated / Fully Charged</span>
+                      </label>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-4 gap-2 pt-1 border-t border-slate-200">
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Basic Price</label>
+                      <input type="number" step="any" min="0" value={productForm.basicPrice} onChange={setProductField('basicPrice')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Tube Price</label>
+                      <input type="number" step="any" min="0" value={productForm.tubePrice} onChange={setProductField('tubePrice')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">EPR Charges</label>
+                      <input type="number" step="any" min="0" value={productForm.eprCharges} onChange={setProductField('eprCharges')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">NLP</label>
+                      <input type="number" step="any" min="0" value={productForm.nlp} onChange={setProductField('nlp')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Dealer Price</label>
+                      <input type="number" step="any" min="0" value={productForm.dealerPrice} onChange={setProductField('dealerPrice')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Retailer Price</label>
+                      <input type="number" step="any" min="0" value={productForm.retailerPrice} onChange={setProductField('retailerPrice')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">RCP</label>
+                      <input type="number" step="any" min="0" value={productForm.rcp} onChange={setProductField('rcp')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">MRP</label>
+                      <input type="number" step="any" min="0" value={productForm.mrp} onChange={setProductField('mrp')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 items-center">
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Effective Date</label>
+                      <input type="date" value={productForm.priceListEffectiveDate} onChange={setProductField('priceListEffectiveDate')} className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <label className="inline-flex items-center gap-2 text-slate-700 pt-4">
+                      <input
+                        type="checkbox"
+                        checked={productForm.priceIncludesGst}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({ ...prev, priceIncludesGst: e.target.checked }))
+                        }
+                      />
+                      <span>Price Includes GST</span>
+                    </label>
+                  </div>
+                </div>
+              )}
+
               <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
                 <button
                   type="button"
@@ -1899,6 +2788,273 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
                   ))}
                 </select>
               </div>
+              <div className="border-t border-slate-200 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowProductSpecs((prev) => !prev)}
+                  className="text-xs font-semibold text-slate-700 hover:text-slate-950 underline"
+                >
+                  {showProductSpecs
+                    ? 'Hide Category Specifications & Price Breakdown'
+                    : '+ Category Specifications & Price Breakdown (Optional)'}
+                </button>
+              </div>
+
+              {showProductSpecs && (
+                <div className="space-y-3 p-3 bg-slate-50 border border-slate-200 rounded-xs max-h-64 overflow-y-auto">
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Product Type</label>
+                      <select
+                        value={productForm.productCategory}
+                        onChange={setProductField('productCategory')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs bg-white"
+                      >
+                        <option value="">General</option>
+                        <option value="Tyres">Tyres</option>
+                        <option value="Batteries">Batteries</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Segment (2W/4W)</label>
+                      <input
+                        type="text"
+                        placeholder="Scooter / MC / 2W / 4W"
+                        value={productForm.vehicleCategory}
+                        onChange={setProductField('vehicleCategory')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Series</label>
+                      <input
+                        type="text"
+                        placeholder="PRO / FLO / BLACK"
+                        value={productForm.productSeries}
+                        onChange={setProductField('productSeries')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Brand Name</label>
+                      <input
+                        type="text"
+                        placeholder="Michelin / Amaron / Exide"
+                        value={productForm.brandName}
+                        onChange={setProductField('brandName')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">HSN/SAC</label>
+                      <input
+                        type="text"
+                        placeholder="40111010 / 85071000"
+                        value={productForm.hsn}
+                        onChange={setProductField('hsn')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">GST %</label>
+                      <input
+                        type="number"
+                        step="any"
+                        min="0"
+                        placeholder="18"
+                        value={productForm.gstRate}
+                        onChange={setProductField('gstRate')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  {productForm.productCategory !== 'Batteries' && (
+                    <div className="space-y-2 pt-1 border-t border-slate-200">
+                      <div className="grid grid-cols-4 gap-2">
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Tyre Size</label>
+                          <input
+                            type="text"
+                            placeholder="90/100-10"
+                            value={productForm.tyreSize}
+                            onChange={setProductField('tyreSize')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Position</label>
+                          <input
+                            type="text"
+                            placeholder="F/R / Front / Rear"
+                            value={productForm.fitmentPosition}
+                            onChange={setProductField('fitmentPosition')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">LI / SI</label>
+                          <input
+                            type="text"
+                            placeholder="53J"
+                            value={productForm.liSi}
+                            onChange={setProductField('liSi')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">TL / TT</label>
+                          <input
+                            type="text"
+                            placeholder="TL / TT"
+                            value={productForm.tyreType}
+                            onChange={setProductField('tyreType')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Pattern</label>
+                          <input
+                            type="text"
+                            placeholder="PILOT STREET 2"
+                            value={productForm.pattern}
+                            onChange={setProductField('pattern')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Fitment Guide</label>
+                          <input
+                            type="text"
+                            placeholder="Activa, Dio, Pulsar..."
+                            value={productForm.fitmentGuide}
+                            onChange={setProductField('fitmentGuide')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {productForm.productCategory === 'Batteries' && (
+                    <div className="space-y-2 pt-1 border-t border-slate-200">
+                      <div className="grid grid-cols-4 gap-2">
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Capacity (Ah/VA)</label>
+                          <input
+                            type="text"
+                            placeholder="35 Ah / 800 VA"
+                            value={productForm.batteryCapacity}
+                            onChange={setProductField('batteryCapacity')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Warranty</label>
+                          <input
+                            type="text"
+                            placeholder="60 (30+30) / 42F+35P"
+                            value={productForm.warrantySummary}
+                            onChange={setProductField('warrantySummary')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Free (Mo)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={productForm.warrantyFreeMonths}
+                            onChange={setProductField('warrantyFreeMonths')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Pro-Rata (Mo)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={productForm.warrantyProrataMonths}
+                            onChange={setProductField('warrantyProrataMonths')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                      </div>
+                      <label className="inline-flex items-center gap-2 text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={productForm.isFactoryActivated}
+                          onChange={(e) =>
+                            setProductForm((prev) => ({
+                              ...prev,
+                              isFactoryActivated: e.target.checked,
+                            }))
+                          }
+                        />
+                        <span>Factory Activated / Fully Charged</span>
+                      </label>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-4 gap-2 pt-1 border-t border-slate-200">
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Basic Price</label>
+                      <input type="number" step="any" min="0" value={productForm.basicPrice} onChange={setProductField('basicPrice')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Tube Price</label>
+                      <input type="number" step="any" min="0" value={productForm.tubePrice} onChange={setProductField('tubePrice')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">EPR Charges</label>
+                      <input type="number" step="any" min="0" value={productForm.eprCharges} onChange={setProductField('eprCharges')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">NLP</label>
+                      <input type="number" step="any" min="0" value={productForm.nlp} onChange={setProductField('nlp')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Dealer Price</label>
+                      <input type="number" step="any" min="0" value={productForm.dealerPrice} onChange={setProductField('dealerPrice')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Retailer Price</label>
+                      <input type="number" step="any" min="0" value={productForm.retailerPrice} onChange={setProductField('retailerPrice')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">RCP</label>
+                      <input type="number" step="any" min="0" value={productForm.rcp} onChange={setProductField('rcp')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">MRP</label>
+                      <input type="number" step="any" min="0" value={productForm.mrp} onChange={setProductField('mrp')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 items-center">
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Effective Date</label>
+                      <input type="date" value={productForm.priceListEffectiveDate} onChange={setProductField('priceListEffectiveDate')} className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <label className="inline-flex items-center gap-2 text-slate-700 pt-4">
+                      <input
+                        type="checkbox"
+                        checked={productForm.priceIncludesGst}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({ ...prev, priceIncludesGst: e.target.checked }))
+                        }
+                      />
+                      <span>Price Includes GST</span>
+                    </label>
+                  </div>
+                </div>
+              )}
+
               <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
                 <button
                   type="button"
@@ -1986,6 +3142,273 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
                   ))}
                 </select>
               </div>
+              <div className="border-t border-slate-200 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowProductSpecs((prev) => !prev)}
+                  className="text-xs font-semibold text-slate-700 hover:text-slate-950 underline"
+                >
+                  {showProductSpecs
+                    ? 'Hide Category Specifications & Price Breakdown'
+                    : '+ Category Specifications & Price Breakdown (Optional)'}
+                </button>
+              </div>
+
+              {showProductSpecs && (
+                <div className="space-y-3 p-3 bg-slate-50 border border-slate-200 rounded-xs max-h-64 overflow-y-auto">
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Product Type</label>
+                      <select
+                        value={productForm.productCategory}
+                        onChange={setProductField('productCategory')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs bg-white"
+                      >
+                        <option value="">General</option>
+                        <option value="Tyres">Tyres</option>
+                        <option value="Batteries">Batteries</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Segment (2W/4W)</label>
+                      <input
+                        type="text"
+                        placeholder="Scooter / MC / 2W / 4W"
+                        value={productForm.vehicleCategory}
+                        onChange={setProductField('vehicleCategory')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Series</label>
+                      <input
+                        type="text"
+                        placeholder="PRO / FLO / BLACK"
+                        value={productForm.productSeries}
+                        onChange={setProductField('productSeries')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Brand Name</label>
+                      <input
+                        type="text"
+                        placeholder="Michelin / Amaron / Exide"
+                        value={productForm.brandName}
+                        onChange={setProductField('brandName')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">HSN/SAC</label>
+                      <input
+                        type="text"
+                        placeholder="40111010 / 85071000"
+                        value={productForm.hsn}
+                        onChange={setProductField('hsn')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">GST %</label>
+                      <input
+                        type="number"
+                        step="any"
+                        min="0"
+                        placeholder="18"
+                        value={productForm.gstRate}
+                        onChange={setProductField('gstRate')}
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  {productForm.productCategory !== 'Batteries' && (
+                    <div className="space-y-2 pt-1 border-t border-slate-200">
+                      <div className="grid grid-cols-4 gap-2">
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Tyre Size</label>
+                          <input
+                            type="text"
+                            placeholder="90/100-10"
+                            value={productForm.tyreSize}
+                            onChange={setProductField('tyreSize')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Position</label>
+                          <input
+                            type="text"
+                            placeholder="F/R / Front / Rear"
+                            value={productForm.fitmentPosition}
+                            onChange={setProductField('fitmentPosition')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">LI / SI</label>
+                          <input
+                            type="text"
+                            placeholder="53J"
+                            value={productForm.liSi}
+                            onChange={setProductField('liSi')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">TL / TT</label>
+                          <input
+                            type="text"
+                            placeholder="TL / TT"
+                            value={productForm.tyreType}
+                            onChange={setProductField('tyreType')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Pattern</label>
+                          <input
+                            type="text"
+                            placeholder="PILOT STREET 2"
+                            value={productForm.pattern}
+                            onChange={setProductField('pattern')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Fitment Guide</label>
+                          <input
+                            type="text"
+                            placeholder="Activa, Dio, Pulsar..."
+                            value={productForm.fitmentGuide}
+                            onChange={setProductField('fitmentGuide')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {productForm.productCategory === 'Batteries' && (
+                    <div className="space-y-2 pt-1 border-t border-slate-200">
+                      <div className="grid grid-cols-4 gap-2">
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Capacity (Ah/VA)</label>
+                          <input
+                            type="text"
+                            placeholder="35 Ah / 800 VA"
+                            value={productForm.batteryCapacity}
+                            onChange={setProductField('batteryCapacity')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Warranty</label>
+                          <input
+                            type="text"
+                            placeholder="60 (30+30) / 42F+35P"
+                            value={productForm.warrantySummary}
+                            onChange={setProductField('warrantySummary')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Free (Mo)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={productForm.warrantyFreeMonths}
+                            onChange={setProductField('warrantyFreeMonths')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-medium text-slate-700 mb-1">Pro-Rata (Mo)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={productForm.warrantyProrataMonths}
+                            onChange={setProductField('warrantyProrataMonths')}
+                            className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono"
+                          />
+                        </div>
+                      </div>
+                      <label className="inline-flex items-center gap-2 text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={productForm.isFactoryActivated}
+                          onChange={(e) =>
+                            setProductForm((prev) => ({
+                              ...prev,
+                              isFactoryActivated: e.target.checked,
+                            }))
+                          }
+                        />
+                        <span>Factory Activated / Fully Charged</span>
+                      </label>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-4 gap-2 pt-1 border-t border-slate-200">
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Basic Price</label>
+                      <input type="number" step="any" min="0" value={productForm.basicPrice} onChange={setProductField('basicPrice')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Tube Price</label>
+                      <input type="number" step="any" min="0" value={productForm.tubePrice} onChange={setProductField('tubePrice')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">EPR Charges</label>
+                      <input type="number" step="any" min="0" value={productForm.eprCharges} onChange={setProductField('eprCharges')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">NLP</label>
+                      <input type="number" step="any" min="0" value={productForm.nlp} onChange={setProductField('nlp')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Dealer Price</label>
+                      <input type="number" step="any" min="0" value={productForm.dealerPrice} onChange={setProductField('dealerPrice')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Retailer Price</label>
+                      <input type="number" step="any" min="0" value={productForm.retailerPrice} onChange={setProductField('retailerPrice')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">RCP</label>
+                      <input type="number" step="any" min="0" value={productForm.rcp} onChange={setProductField('rcp')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">MRP</label>
+                      <input type="number" step="any" min="0" value={productForm.mrp} onChange={setProductField('mrp')} className="w-full px-2 py-1 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 items-center">
+                    <div>
+                      <label className="block font-medium text-slate-700 mb-1">Effective Date</label>
+                      <input type="date" value={productForm.priceListEffectiveDate} onChange={setProductField('priceListEffectiveDate')} className="w-full px-2.5 py-1.5 border border-slate-300 rounded-xs font-mono" />
+                    </div>
+                    <label className="inline-flex items-center gap-2 text-slate-700 pt-4">
+                      <input
+                        type="checkbox"
+                        checked={productForm.priceIncludesGst}
+                        onChange={(e) =>
+                          setProductForm((prev) => ({ ...prev, priceIncludesGst: e.target.checked }))
+                        }
+                      />
+                      <span>Price Includes GST</span>
+                    </label>
+                  </div>
+                </div>
+              )}
+
               <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
                 <button
                   type="button"

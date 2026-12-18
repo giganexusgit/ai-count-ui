@@ -353,6 +353,11 @@ const ProductSearchSelect: React.FC<ProductSearchSelectProps> = React.memo(
               p.speedIndex,
               p.liSi,
               p.vehicleCategory,
+              p.productSeries,
+              p.batteryCapacity,
+              p.warrantySummary,
+              p.fitmentPosition,
+              p.fitmentGuide,
             ]
               .filter(Boolean)
               .join(' ')
@@ -427,7 +432,7 @@ const ProductSearchSelect: React.FC<ProductSearchSelectProps> = React.memo(
                     setSearch('');
                   }
                 }}
-                placeholder="Search size (195/65R15), brand, pattern, code..."
+                placeholder="Search size (195/65R15), battery code, capacity, brand..."
                 className="w-full bg-transparent text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none"
               />
               {loading && <Loader2 size={12} className="animate-spin text-neutral-400 shrink-0" />}
@@ -463,7 +468,24 @@ const ProductSearchSelect: React.FC<ProductSearchSelectProps> = React.memo(
                 results.map((p) => {
                   const isSelected = p.id === selectedId;
                   const code = p.manufacturerProductCode || p.materialCode || p.sku;
-                  const displayPrice = Number(p.rcp ?? p.salePrice ?? p.rate ?? 0);
+                  const displayPrice = Number(p.rcp ?? p.retailerPrice ?? p.salePrice ?? p.rate ?? 0);
+                  const isBattery = p.productCategory === 'Batteries' || Boolean(p.batteryCapacity);
+                  const subParts = isBattery
+                    ? [
+                        p.brandName || p.brand?.name,
+                        p.productSeries,
+                        p.batteryCapacity,
+                        p.warrantySummary ? `Warr: ${p.warrantySummary}` : '',
+                        code ? `Code: ${code}` : '',
+                      ]
+                    : [
+                        p.brandName || p.brand?.name,
+                        p.pattern,
+                        p.fitmentPosition,
+                        p.liSi,
+                        p.tyreType,
+                        code ? `Code: ${code}` : '',
+                      ];
                   return (
                     <button
                       key={p.id}
@@ -480,15 +502,7 @@ const ProductSearchSelect: React.FC<ProductSearchSelectProps> = React.memo(
                       <div className="min-w-0">
                         <div className="text-xs text-neutral-900 truncate">{p.name}</div>
                         <div className="text-[10px] text-neutral-500 font-mono truncate">
-                          {[
-                            p.brandName || p.brand?.name,
-                            p.pattern,
-                            p.liSi,
-                            p.tyreType,
-                            code ? `Code: ${code}` : '',
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
+                          {subParts.filter(Boolean).join(' · ')}
                         </div>
                       </div>
                       <div className="text-right shrink-0">
@@ -777,12 +791,16 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
     const policy = (product.priceSourcePolicy || 'SELLING_PRICE').toUpperCase();
     const rawPrice =
       policy === 'RCP'
-        ? Number(product.rcp ?? product.salePrice ?? product.rate ?? 0)
+        ? Number(product.rcp ?? product.retailerPrice ?? product.salePrice ?? product.rate ?? 0)
         : policy === 'MRP'
-          ? Number(product.mrp ?? product.rcp ?? product.salePrice ?? 0)
-          : policy === 'DEALER_PRICE' || policy === 'PURCHASE_PRICE'
-            ? Number(product.dealerPrice ?? product.purchasePrice ?? product.salePrice ?? 0)
-            : Number(product.salePrice ?? product.rcp ?? product.rate ?? 0);
+          ? Number(product.mrp ?? product.rcp ?? product.retailerPrice ?? product.salePrice ?? 0)
+          : policy === 'RETAILER_PRICE'
+            ? Number(product.retailerPrice ?? product.rcp ?? product.mrp ?? product.salePrice ?? 0)
+            : policy === 'NLP'
+              ? Number(product.nlp ?? product.dealerPrice ?? product.purchasePrice ?? product.salePrice ?? 0)
+              : policy === 'DEALER_PRICE' || policy === 'PURCHASE_PRICE'
+                ? Number(product.dealerPrice ?? product.purchasePrice ?? product.salePrice ?? 0)
+                : Number(product.salePrice ?? product.rcp ?? product.retailerPrice ?? product.rate ?? 0);
 
     const gstRate = Number(product.gstRate || product.taxRate?.rate || 0);
     const resolvedHsn = product.hsn || product.taxRate?.hsnCode || '';
@@ -793,14 +811,24 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
         : rawPrice;
 
     const code = product.manufacturerProductCode || product.materialCode || product.sku || '';
-    const specParts = [
-      product.brandName || product.brand?.name,
-      product.tyreSize,
-      product.pattern,
-      product.liSi && !product.tyreSize?.includes(product.liSi) ? product.liSi : '',
-      product.tyreType ? `(${product.tyreType})` : '',
-      code ? `[${code}]` : '',
-    ].filter(Boolean);
+    const isBattery = product.productCategory === 'Batteries' || Boolean(product.batteryCapacity);
+    const specParts = isBattery
+      ? [
+          product.brandName || product.brand?.name,
+          product.productSeries,
+          code,
+          product.batteryCapacity ? `(${product.batteryCapacity})` : '',
+          product.warrantySummary ? `Warranty: ${product.warrantySummary}` : '',
+        ].filter(Boolean)
+      : [
+          product.brandName || product.brand?.name,
+          product.tyreSize,
+          product.pattern,
+          product.fitmentPosition,
+          product.liSi && !product.tyreSize?.includes(product.liSi) ? product.liSi : '',
+          product.tyreType ? `(${product.tyreType})` : '',
+          code ? `[${code}]` : '',
+        ].filter(Boolean);
     const autoDescription = specParts.length >= 2 ? specParts.join(' ') : product.name;
 
     const targetRowId = updatedItems[index].id;
