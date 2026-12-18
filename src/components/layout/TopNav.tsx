@@ -99,8 +99,8 @@ export const TopNav: React.FC<TopNavProps> = ({
         return { title: 'Purchases & Bills', category: 'Payables' };
       case '/expenses':
         return { title: 'Operating Expenses', category: 'Workspace' };
-      case '/banking':
-        return { title: 'Banking & Reconciliation', category: 'Treasury' };
+      // case '/banking':
+      //   return { title: 'Banking & Reconciliation', category: 'Treasury' };
       case '/customers':
         return { title: 'Customers Directory', category: 'Contacts' };
       case '/vendors':
@@ -121,8 +121,8 @@ export const TopNav: React.FC<TopNavProps> = ({
         return { title: 'Business Profile & Tax Settings', category: 'System' };
       case '/settings/users':
         return { title: 'User Management & Roles', category: 'System' };
-      case '/audit-log':
-        return { title: 'Audit Trail & Event Log', category: 'Governance' };
+      // case '/audit-log':
+      //   return { title: 'Audit Trail & Event Log', category: 'Governance' };
       default:
         return { title: 'AI Accounting', category: 'Workspace' };
     }

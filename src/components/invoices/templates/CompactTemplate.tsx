@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { InvoiceFormData, InvoiceCalculations } from '../types';
 import { formatINR, formatDate } from '../../../utils/formatters';
 
@@ -85,7 +85,7 @@ export const CompactTemplate: React.FC<TemplateProps> = ({ data, calculations })
                   <tr key={item.id || idx}>
                     <td className="p-1 border-r border-neutral-300 text-center text-neutral-500">{idx + 1}</td>
                     <td className="p-1 border-r border-neutral-300 font-sans text-neutral-900 font-medium">
-                      {item.description || 'Untitled Item'}
+                      {item.description || item.productName || 'Untitled Item'}
                     </td>
                     <td className="p-1 border-r border-neutral-300 text-center text-neutral-600">{item.hsn || '-'}</td>
                     <td className="p-1 border-r border-neutral-300 text-right font-bold text-neutral-950">

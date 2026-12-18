@@ -3,6 +3,7 @@ import { InvoiceFormData, InvoiceCalculations, InvoiceTemplateId } from './types
 import { INVOICE_TEMPLATES } from './mockInvoiceData';
 import { InvoiceRenderer } from './templates/InvoiceRenderer';
 import { formatINR } from '../../utils/formatters';
+import { printInvoiceDocument } from '../../utils/printInvoice';
 import {
   Printer,
   ZoomIn,
@@ -87,23 +88,23 @@ export const InvoiceLivePreview: React.FC<InvoiceLivePreviewProps> = ({
   };
 
   const handlePrint = () => {
-    window.print();
+    printInvoiceDocument('#printable-invoice-container');
   };
 
   return (
     <div className="flex flex-col min-h-screen bg-neutral-100 font-sans">
       {/* Top Preview Navigation Bar */}
-      <header className="sticky top-0 z-30 bg-white border-b border-neutral-200 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs print:hidden">
+      <header className="relative z-10 bg-white border-b border-neutral-200 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs print:hidden">
         {/* Left: Back to Editing */}
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onBackToEdit}
             id="preview-back-to-edit-btn"
-            className="px-3 py-1.5 bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 text-neutral-800 text-xs font-mono font-semibold rounded-xs flex items-center gap-1.5 transition-colors"
+            className="px-3 py-1.5 bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 text-neutral-800 text-xs font-mono font-semibold rounded-xs flex items-center gap-1.5 transition-colors select-none cursor-pointer caret-transparent"
           >
             <ArrowLeft size={14} />
-            <span>← Back to Editing</span>
+            <span>Back to Editing</span>
           </button>
 
           <div className="hidden sm:block">
@@ -232,7 +233,7 @@ export const InvoiceLivePreview: React.FC<InvoiceLivePreviewProps> = ({
             transition: 'transform 0.15s ease-out',
             marginBottom: `${Math.max(20, (1050 * (zoomLevel / 100)) - 800)}px`,
           }}
-          className="shrink-0 w-full max-w-4xl bg-white shadow-lg border border-neutral-300 rounded-2xs print:shadow-none print:border-none print:transform-none print:m-0"
+          className="printable-invoice-root shrink-0 w-full max-w-4xl bg-white shadow-lg border border-neutral-300 rounded-2xs print:max-w-none print:w-full print:shadow-none print:border-none print:transform-none print:m-0"
           id="printable-invoice-container"
         >
           <InvoiceRenderer data={formData} calculations={calculations} />

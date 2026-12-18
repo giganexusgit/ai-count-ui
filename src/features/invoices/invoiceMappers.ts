@@ -93,13 +93,21 @@ export const toCreateInvoiceRequestFromForm = (
   notes: formData.notes?.trim() ? formData.notes : undefined,
   terms: formData.termsAndConditions?.trim() ? formData.termsAndConditions : undefined,
   items: formData.items
-    .filter((item) => item.description.trim())
+    .filter((item) => item.description.trim() || item.productId)
     .map((item) => {
       const rate = Number(item.rate) || 0;
       const quantity = Number(item.quantity) || 0;
       return {
         ...(item.productId ? { productId: item.productId } : {}),
-        description: item.description.trim(),
+        description: (item.description.trim() || item.productName || 'Product Item').trim(),
+        ...(item.hsn ? { hsn: item.hsn } : {}),
+        ...(item.unit ? { unit: item.unit } : {}),
+        ...(item.productCodeSnapshot ? { productCodeSnapshot: item.productCodeSnapshot } : {}),
+        ...(item.materialCodeSnapshot ? { materialCodeSnapshot: item.materialCodeSnapshot } : {}),
+        ...(item.tyreSizeSnapshot ? { tyreSizeSnapshot: item.tyreSizeSnapshot } : {}),
+        ...(item.patternSnapshot ? { patternSnapshot: item.patternSnapshot } : {}),
+        ...(item.brandSnapshot ? { brandSnapshot: item.brandSnapshot } : {}),
+        ...(item.priceSource ? { priceSource: item.priceSource } : {}),
         quantity,
         unitPrice: rate,
         discount: Math.round(rate * quantity * ((Number(item.discountPct) || 0) / 100) * 100) / 100,

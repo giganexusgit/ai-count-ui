@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Search,
   Filter,
@@ -15,6 +15,11 @@ import {
 import { useAccounting } from '../../context/AccountingContext';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { fetchAccounts } from '../../features/accounts/accountsSlice';
+import { fetchInvoices } from '../../features/invoices/invoicesSlice';
+import { fetchBills } from '../../features/purchases/purchasesSlice';
+import { fetchExpenses } from '../../features/expenses/expensesSlice';
+import { fetchVendorPayments } from '../../features/vendorPayments/vendorPaymentsSlice';
+import { fetchCategories } from '../../features/categories/categoriesSlice';
 import {
   fetchJournalEntries,
   fetchJournalEntryById,
@@ -31,10 +36,15 @@ interface TransactionsViewProps {
 }
 
 export const TransactionsView: React.FC<TransactionsViewProps> = ({ navigate }) => {
-  const { transactions, addTransaction, currentOrg } = useAccounting();
+  const { transactions, addTransaction, currentOrg, customers, vendors } = useAccounting();
   const dispatch = useAppDispatch();
   const accountsState = useAppSelector((state) => state.accounts);
   const journalState = useAppSelector((state) => state.journalEntries);
+  const invoicesState = useAppSelector((state) => state.invoices);
+  const purchasesState = useAppSelector((state) => state.purchases);
+  const expensesState = useAppSelector((state) => state.expenses);
+  const vendorPaymentsState = useAppSelector((state) => state.vendorPayments);
+  const categoriesState = useAppSelector((state) => state.categories);
 
   const [activeTab, setActiveTab] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -54,8 +64,16 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({ navigate }) 
   useEffect(() => {
     if (activeOrganizationId) {
       dispatch(fetchAccounts());
+      dispatch(fetchInvoices());
+      dispatch(fetchBills());
+      dispatch(fetchExpenses());
+      dispatch(fetchVendorPayments());
+      dispatch(fetchJournalEntries());
+      if (categoriesState.listStatus === 'idle') {
+        dispatch(fetchCategories({ page: 1, limit: 100 }));
+      }
     }
-  }, [activeOrganizationId, dispatch]);
+  }, [activeOrganizationId, categoriesState.listStatus, dispatch]);
 
   const accountOptions = accountsState.items
     .filter((a: any) => (a.status ?? 'ACTIVE').toUpperCase() === 'ACTIVE')
@@ -179,7 +197,162 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({ navigate }) 
 
   const tabs = ['All', 'Sales', 'Purchases', 'Expenses', 'Payments', 'Receipts', 'Journal'];
 
-  const filteredTransactions = transactions.filter((tx) => {
+  const allTransactions = useMemo<Transaction[]>(() => {
+    const customerMap = new Map(customers.map((c) => [c.id, c]));
+    const vendorMap = new Map(vendors.map((v) => [v.id, v]));
+    const categoryMap = new Map(categoriesState.list.map((c) => [c.id, c.name]));
+    const rows: Transaction[] = [];
+
+    // 1. Sales Invoices
+    for (const inv of invoicesState.items) {
+      const cust = customerMap.get(inv.customerId);
+      rows.push({
+        id: `inv-${inv.id}`,
+        orgId: inv.organizationId,
+        date: inv.invoiceDate,
+        description: `Sales Invoice ${inv.invoiceNumber}`,
+        type: 'Sale',
+        partyName: inv.customerNameSnapshot || cust?.name || 'Customer',
+        partyType: 'Customer',
+        partyGstin: inv.customerGstinSnapshot || cust?.gstin || undefined,
+        amount: Number(inv.grandTotal || 0),
+        taxableAmount: Number(inv.taxableAmount || 0),
+        gstAmount: Number(inv.taxTotal || 0),
+        gstRate:
+          Number(inv.taxableAmount) > 0
+            ? Math.round((Number(inv.taxTotal || 0) / Number(inv.taxableAmount)) * 100)
+            : 0,
+        status: (inv.status || 'DRAFT') as TransactionStatus,
+        account: 'Accounts Receivable',
+        referenceNo: inv.invoiceNumber,
+      });
+    }
+
+    // 2. Purchase Bills
+    for (const bill of purchasesState.items) {
+      const vend = vendorMap.get(bill.vendorId);
+      rows.push({
+        id: `bill-${bill.id}`,
+        orgId: bill.organizationId,
+        date: bill.billDate,
+        description: `Purchase Bill ${bill.vendorInvoiceNumber || bill.billNumber}`,
+        type: 'Purchase',
+        partyName: bill.vendorNameSnapshot || bill.vendor?.name || vend?.name || 'Vendor',
+        partyType: 'Vendor',
+        partyGstin: bill.vendorGstinSnapshot || bill.vendor?.gstin || vend?.gstin || undefined,
+        amount: Number(bill.grandTotal || 0),
+        taxableAmount: Number(bill.taxableAmount || 0),
+        gstAmount: Number(bill.taxTotal || 0),
+        gstRate:
+          Number(bill.taxableAmount) > 0
+            ? Math.round((Number(bill.taxTotal || 0) / Number(bill.taxableAmount)) * 100)
+            : 0,
+        status: (bill.status || 'DRAFT') as TransactionStatus,
+        account: 'Accounts Payable',
+        referenceNo: bill.billNumber,
+      });
+    }
+
+    // 3. Expenses
+    for (const exp of expensesState.items) {
+      const vend = exp.vendorId ? vendorMap.get(exp.vendorId) : undefined;
+      const catName = categoryMap.get(exp.categoryId) || 'Expense';
+      const expDesc = exp.items?.[0]?.description || `${catName} (${exp.expenseNumber})`;
+      rows.push({
+        id: `exp-${exp.id}`,
+        orgId: exp.organizationId,
+        date: exp.expenseDate,
+        description: expDesc,
+        type: 'Expense',
+        partyName: exp.vendorNameSnapshot || vend?.name || catName,
+        partyType: vend ? 'Vendor' : 'Ledger',
+        partyGstin: exp.vendorGstinSnapshot || vend?.gstin || undefined,
+        amount: Number(exp.grandTotal || 0),
+        taxableAmount: Number(exp.subtotal || 0),
+        gstAmount: Number(exp.taxTotal || 0),
+        gstRate:
+          Number(exp.subtotal) > 0
+            ? Math.round((Number(exp.taxTotal || 0) / Number(exp.subtotal)) * 100)
+            : 0,
+        status: (exp.status || 'DRAFT') as TransactionStatus,
+        account: catName,
+        referenceNo: exp.expenseNumber,
+      });
+    }
+
+    // 4. Vendor Payments
+    for (const vp of vendorPaymentsState.items) {
+      const vend = vp.vendorId ? vendorMap.get(vp.vendorId) : undefined;
+      rows.push({
+        id: `vp-${vp.id}`,
+        orgId: vp.organizationId,
+        date: vp.paymentDate,
+        description: `Vendor Payment ${vp.paymentNumber}`,
+        type: 'Payment',
+        partyName: vend?.name || 'Vendor',
+        partyType: 'Vendor',
+        partyGstin: vend?.gstin || undefined,
+        amount: Number(vp.amount || 0),
+        taxableAmount: Number(vp.amount || 0),
+        gstAmount: 0,
+        gstRate: 0,
+        status: (vp.status || 'POSTED') as TransactionStatus,
+        account: 'Bank / Cash',
+        referenceNo: vp.paymentNumber || vp.referenceNumber || vp.id.slice(0, 8),
+      });
+    }
+
+    // 5. Journal Entries
+    for (const je of journalState.items) {
+      const totalDebit = (je.lines || []).reduce(
+        (sum, l) => sum + Number(l.debitAmount || 0),
+        0,
+      );
+      rows.push({
+        id: `je-${je.id}`,
+        orgId: je.organizationId,
+        date: je.entryDate,
+        description: je.description || `Journal Entry ${je.entryNumber}`,
+        type: 'Journal',
+        partyName: 'General Ledger',
+        partyType: 'Ledger',
+        amount: totalDebit,
+        taxableAmount: totalDebit,
+        gstAmount: 0,
+        gstRate: 0,
+        status: (je.status || 'DRAFT') as TransactionStatus,
+        account: `${je.lines?.length || 0} Ledger Lines`,
+        referenceNo: je.entryNumber,
+      });
+    }
+
+    // 6. Any manually recorded context vouchers
+    for (const tx of transactions) {
+      rows.push(tx);
+    }
+
+    return rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  }, [
+    customers,
+    vendors,
+    categoriesState.list,
+    invoicesState.items,
+    purchasesState.items,
+    expensesState.items,
+    vendorPaymentsState.items,
+    journalState.items,
+    transactions,
+  ]);
+
+  const statusOptions = useMemo(() => {
+    const set = new Set<string>();
+    allTransactions.forEach((tx) => {
+      if (tx.status) set.add(tx.status);
+    });
+    return Array.from(set).sort();
+  }, [allTransactions]);
+
+  const filteredTransactions = allTransactions.filter((tx) => {
     if (activeTab === 'Sales' && tx.type !== 'Sale') return false;
     if (activeTab === 'Purchases' && tx.type !== 'Purchase') return false;
     if (activeTab === 'Expenses' && tx.type !== 'Expense') return false;
@@ -294,10 +467,11 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({ navigate }) 
               className="px-2.5 py-1.5 border border-slate-300 rounded-xs bg-white text-slate-800 focus:outline-none"
             >
               <option value="All">All Statuses</option>
-              <option value="Categorized">Categorized</option>
-              <option value="Paid">Paid</option>
-              <option value="Pending Review">Pending Review</option>
-              <option value="Reconciled">Reconciled</option>
+              {statusOptions.map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
             </select>
           </div>
         </div>

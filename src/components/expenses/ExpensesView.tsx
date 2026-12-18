@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
-import { fetchCategories } from '../../features/categories/categoriesSlice';
+import { fetchCategories, createCategory } from '../../features/categories/categoriesSlice';
 import { fetchAccounts } from '../../features/accounts/accountsSlice';
 import {
   fetchExpenses,
@@ -71,6 +71,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({ navigate }) => {
   // ── Create form state ─────────────────────────────────────────────
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [categoryId, setCategoryId] = useState('');
+  const [categoryName, setCategoryName] = useState('');
   const [description, setDescription] = useState('');
   const [vendorId, setVendorId] = useState('');
   const [amount, setAmount] = useState('');
@@ -124,11 +125,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({ navigate }) => {
   );
   // If the user opened the modal before categories finished loading, select the
   // first real category once options arrive so the form is immediately valid.
-  useEffect(() => {
-    if (isModalOpen && !categoryId && categoryOptions.length > 0) {
-      setCategoryId(categoryOptions[0].id);
-    }
-  }, [isModalOpen, categoryId, categoryOptions]);
+
 
   const categoryNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -206,7 +203,8 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({ navigate }) => {
 
   const openCreateModal = () => {
     setDate(new Date().toISOString().slice(0, 10));
-    setCategoryId(categoryOptions[0]?.id || '');
+    setCategoryId('');
+    setCategoryName('');
     setDescription('');
     setVendorId('');
     setAmount('');
@@ -230,8 +228,9 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({ navigate }) => {
   const handleCreateExpense = async (e: React.FormEvent) => {
     e.preventDefault();
     if (expenseBusy) return;
-    if (!categoryId) {
-      setExpenseError('Select an expense category before saving.');
+    const trimmedCategory = categoryName.trim();
+    if (!trimmedCategory) {
+      setExpenseError('Enter an expense head / category before saving.');
       return;
     }
     const gross = parseFloat(amount);
@@ -244,24 +243,35 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({ navigate }) => {
     // (+ tax), so send the tax-exclusive base for a tax-inclusive form input.
     const base = Math.round((gross / (1 + rate / 100)) * 100) / 100;
 
-    const item: CreateExpenseItemDto = {
-      description: description.trim() || 'Expense',
-      quantity: 1,
-      unitPrice: base,
-      taxRate: rate,
-    };
-    const payload: CreateExpenseDto = {
-      expenseDate: date,
-      categoryId,
-      items: [item],
-      ...(vendorId ? { vendorId } : {}),
-      ...(description.trim() ? { notes: description.trim() } : {}),
-      ...(tdsDeducted ? { tdsApplicable: true, tdsRate: parseFloat(tdsRate) || 0 } : {}),
-    };
-
     setExpenseBusy('create');
     setExpenseError('');
     try {
+      const matched = categoryOptions.find(
+        (c) => c.name.trim().toLowerCase() === trimmedCategory.toLowerCase(),
+      );
+      let resolvedCategoryId = matched?.id || '';
+      if (!resolvedCategoryId) {
+        const createdCategory = await dispatch(
+          createCategory({ name: trimmedCategory, type: 'EXPENSE' }),
+        ).unwrap();
+        resolvedCategoryId = createdCategory.id;
+      }
+
+      const item: CreateExpenseItemDto = {
+        description: description.trim() || trimmedCategory,
+        quantity: 1,
+        unitPrice: base,
+        taxRate: rate,
+      };
+      const payload: CreateExpenseDto = {
+        expenseDate: date,
+        categoryId: resolvedCategoryId,
+        items: [item],
+        ...(vendorId ? { vendorId } : {}),
+        ...(description.trim() ? { notes: description.trim() } : {}),
+        ...(tdsDeducted ? { tdsApplicable: true, tdsRate: parseFloat(tdsRate) || 0 } : {}),
+      };
+
       const created = await dispatch(createExpense(payload)).unwrap();
       setIsModalOpen(false);
       setExpenseSuccess(`Expense ${created.expenseNumber} saved as DRAFT.`);
@@ -653,27 +663,21 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({ navigate }) => {
                   <label className="block font-medium text-slate-700 mb-1">
                     Expense Head / Category *
                   </label>
-                  <select
-                    value={categoryId}
-                    onChange={(e) => setCategoryId(e.target.value)}
+                  <input
+                    type="text"
+                    required
+                    value={categoryName}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setCategoryName(val);
+                      const match = categoryOptions.find(
+                        (c) => c.name.trim().toLowerCase() === val.trim().toLowerCase(),
+                      );
+                      setCategoryId(match?.id || '');
+                    }}
+                    placeholder="e.g. Rent, Travel, Electricity, Office Supplies"
                     className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900 bg-white"
-                  >
-                    {(categoriesState.listStatus === 'loading' ||
-                      (categoriesState.listStatus === 'idle' && categoryOptions.length === 0)) && (
-                        <option value="">Loading categories…</option>
-                      )}
-                    {categoriesState.listStatus === 'failed' && (
-                      <option value="">Unable to load categories</option>
-                    )}
-                    {categoriesState.listStatus === 'succeeded' && categoryOptions.length === 0 && (
-                      <option value="">No expense categories available - add one in Catalog</option>
-                    )}
-                    {categoryOptions.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+                  />
                   {categoriesState.listStatus === 'failed' && (
                     <div className="mt-1 flex items-center justify-between gap-2 text-[10px] font-mono text-red-600">
                       <span>{categoriesState.error?.message || 'Could not load categories.'}</span>
@@ -800,7 +804,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({ navigate }) => {
                 </button>
                 <button
                   type="submit"
-                  disabled={expenseBusy !== null || !categoryId}
+                  disabled={expenseBusy !== null || !categoryName.trim()}
                   className="px-5 py-2 bg-slate-950 disabled:opacity-50 text-white hover:bg-slate-800 rounded-xs font-semibold flex items-center gap-2"
                 >
                   {expenseBusy === 'create' ? (

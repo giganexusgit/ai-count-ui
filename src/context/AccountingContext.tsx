@@ -251,12 +251,15 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         .filter((p): p is string => typeof p === 'string' && p.length > 0)
         .join(' ') ||
       (typeof apiUser.email === 'string' ? apiUser.email.split('@')[0] : '');
+    const platformRole =
+      typeof profile.platform_role === 'string' ? profile.platform_role : 'NONE';
     return {
       id: apiUser.id,
       name: displayName,
       email: apiUser.email ?? '',
       role: 'Owner',
-    } as User;
+      platformRole,
+    } as User & { platformRole?: string };
   }, [apiUser]);
 
   const dispatch = useAppDispatch();
@@ -628,7 +631,10 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const orgDocuments = documents.filter((d: any) => !d.orgId || d.orgId === activeOrgId);
 
   // Financial Metrics Computation per Organization
-  const totalSalesAmount = orgInvoices.reduce((sum, inv) => sum + inv.totalAmount, 0);
+  const nonCancelledInvoices = orgInvoices.filter(
+    (inv) => (inv.apiStatus || '').toUpperCase() !== 'CANCELLED',
+  );
+  const totalSalesAmount = nonCancelledInvoices.reduce((sum, inv) => sum + inv.totalAmount, 0);
   const totalExpenseAmount = orgExpenses.reduce((sum, exp) => sum + exp.amount, 0);
   
   const revenue = totalSalesAmount;
@@ -636,8 +642,29 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const netProfit = revenue - expensesTotal;
   
   const cashAndBank = orgBankAccounts.reduce((sum, b) => sum + (b.balance || b.currentBalance || 0), 0);
-  const receivables = orgCustomers.reduce((sum, c) => sum + c.outstandingBalance, 0);
-  const payables = orgVendors.reduce((sum, v) => sum + (v.outstandingBalance || v.payablesBalance || 0), 0);
+  const invoiceReceivables = nonCancelledInvoices.reduce((sum, inv) => {
+    const apiStatus = (inv.apiStatus || '').toUpperCase();
+    if (apiStatus === 'PAID' || inv.status === 'Paid' || apiStatus === 'DRAFT') {
+      return sum;
+    }
+    const due = Math.max(0, Number(inv.totalAmount || 0));
+    return sum + due;
+  }, 0);
+  const customerReceivables = orgCustomers.reduce((sum, c) => sum + (c.outstandingBalance || 0), 0);
+  const receivables = invoiceReceivables > 0 ? invoiceReceivables : customerReceivables;
+
+  const billPayables = purchasesState.items.reduce((sum, bill) => {
+    const status = (bill.status || '').toUpperCase();
+    if (status === 'PAID' || status === 'CANCELLED' || status === 'DRAFT') {
+      return sum;
+    }
+    return sum + Number(bill.grandTotal || 0);
+  }, 0);
+  const vendorPayables = orgVendors.reduce(
+    (sum, v) => sum + (v.outstandingBalance || v.payablesBalance || 0),
+    0,
+  );
+  const payables = billPayables > 0 ? billPayables : vendorPayables;
 
   // GST Breakdown
   const gstOutputLiability = orgInvoices.reduce((sum, i) => sum + (i.cgst + i.sgst + i.igst), 0);

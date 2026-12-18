@@ -127,8 +127,15 @@ const productsSlice = createSlice({
     });
     builder.addCase(updateProduct.fulfilled, (state, action) => {
       state.loading = false;
-      const idx = state.items.findIndex((p) => p.id === action.payload.id);
-      if (idx >= 0) state.items[idx] = action.payload;
+      const idx = state.items.findIndex(
+        (p) =>
+          p.id === action.payload.id ||
+          (action.payload.masterProductId &&
+            p.masterProductId === action.payload.masterProductId),
+      );
+      if (idx >= 0) {
+        state.items[idx] = { ...action.payload, isActivated: true };
+      }
     });
     builder.addCase(updateProduct.rejected, (state, action) => {
       state.loading = false;
@@ -151,20 +158,27 @@ const productsSlice = createSlice({
     const syncProductStock = (
       state: ProductsState,
       movement: { productId: string; balanceAfter: number },
+      requestedProductId?: string,
     ) => {
-      const target = state.items.find((p) => p.id === movement.productId);
+      const target = state.items.find(
+        (p) =>
+          p.id === movement.productId ||
+          (requestedProductId && p.id === requestedProductId),
+      );
       if (target) {
+        target.id = movement.productId;
+        target.isActivated = true;
         target.currentStock = movement.balanceAfter;
       }
     };
     builder.addCase(recordStockIn.fulfilled, (state, action) => {
-      syncProductStock(state, action.payload);
+      syncProductStock(state, action.payload, action.meta.arg.productId);
     });
     builder.addCase(recordStockOut.fulfilled, (state, action) => {
-      syncProductStock(state, action.payload);
+      syncProductStock(state, action.payload, action.meta.arg.productId);
     });
     builder.addCase(recordStockAdjustment.fulfilled, (state, action) => {
-      syncProductStock(state, action.payload);
+      syncProductStock(state, action.payload, action.meta.arg.productId);
     });
   },
 });

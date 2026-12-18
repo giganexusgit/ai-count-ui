@@ -50,7 +50,7 @@ export const CorporateTemplate: React.FC<TemplateProps> = ({ data, calculations 
         </div>
 
         {/* Corporate 2-Column Entity Schedule */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-6 mb-6">
           {/* Supplier Schedule */}
           <div className="border border-neutral-200 p-3.5 rounded-xs bg-neutral-50/40">
             <div className="text-[10px] font-bold font-mono uppercase tracking-wider text-neutral-500 border-b border-neutral-200 pb-1 mb-2">
@@ -135,7 +135,7 @@ export const CorporateTemplate: React.FC<TemplateProps> = ({ data, calculations 
                   <tr key={item.id || idx} className="hover:bg-neutral-50">
                     <td className="p-2.5 text-center text-neutral-500">{idx + 1}</td>
                     <td className="p-2.5 font-sans font-medium text-neutral-900">
-                      {item.description || 'Untitled Line Item'}
+                      {item.description || item.productName || 'Untitled Line Item'}
                     </td>
                     <td className="p-2.5 text-center text-neutral-600">{item.hsn || '-'}</td>
                     <td className="p-2.5 text-right font-bold text-neutral-900">{qty} {item.unit}</td>
@@ -151,7 +151,7 @@ export const CorporateTemplate: React.FC<TemplateProps> = ({ data, calculations 
         </div>
 
         {/* Corporate Summary & Banking Schedule */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 mb-6">
+        <div className="grid grid-cols-1 md:grid-cols-12 print:grid-cols-12 gap-6 mb-6">
           <div className="md:col-span-6 border border-neutral-200 p-4 rounded-xs text-xs font-mono space-y-2">
             <div className="font-bold text-[10px] uppercase text-neutral-700 flex items-center gap-1.5 pb-1 border-b border-neutral-200">
               <Landmark size={13} className="text-neutral-900" />
@@ -206,7 +206,7 @@ export const CorporateTemplate: React.FC<TemplateProps> = ({ data, calculations 
       </div>
 
       {/* Corporate Verification Footer */}
-      <div className="border-t border-neutral-200 pt-4 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs items-end">
+      <div className="border-t border-neutral-200 pt-4 grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-4 text-xs items-end">
         <div>
           <span className="font-mono text-[9.5px] font-bold uppercase text-neutral-500 block mb-1">Corporate Terms</span>
           <p className="text-[10px] text-neutral-600 leading-relaxed">{data.termsAndConditions}</p>

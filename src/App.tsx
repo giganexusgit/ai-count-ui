@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AccountingProvider, useAccounting } from './context/AccountingContext';
-import { useAppSelector } from './app/hooks';
+import { useAppDispatch, useAppSelector } from './app/hooks';
+import { logout } from './features/auth/authSlice';
 import { LandingPage } from './components/public/LandingPage';
 import { LoginPage } from './components/auth/LoginPage';
 import { SignupPage } from './components/auth/SignupPage';
@@ -20,7 +21,7 @@ import { CatalogView } from './components/catalog/CatalogView';
 import { SalesView } from './components/sales/SalesView';
 import { PurchasesView } from './components/purchases/PurchasesView';
 import { ExpensesView } from './components/expenses/ExpensesView';
-import { BankingView } from './components/banking/BankingView';
+// import { BankingView } from './components/banking/BankingView';
 import { CustomersView } from './components/customers/CustomersView';
 import { VendorsView } from './components/vendors/VendorsView';
 import { GstView } from './components/gst/GstView';
@@ -29,7 +30,7 @@ import { AiAssistantView } from './components/ai/AiAssistantView';
 import { DocumentScannerView } from './components/ai/DocumentScannerView';
 import { ReviewQueueView } from './components/review/ReviewQueueView';
 import { SettingsView } from './components/settings/SettingsView';
-import { AuditLogView } from './components/audit/AuditLogView';
+// import { AuditLogView } from './components/audit/AuditLogView';
 import { InvoiceCreationFlow } from './components/invoices/InvoiceCreationFlow';
 // Admin Views
 import { OrganizationsView } from './components/admin/OrganizationsView';
@@ -37,6 +38,7 @@ import { UsersView } from './components/admin/UsersView';
 
 const AppContent: React.FC = () => {
   const { currentOrg } = useAccounting();
+  const dispatch = useAppDispatch();
   const { isAuthenticated, isInitializing } = useAppSelector((state) => state.auth);
   const organizationState = useAppSelector((state) => state.organizations);
 
@@ -65,6 +67,62 @@ const AppContent: React.FC = () => {
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
+
+  // 15-minute inactivity auto-logout timer (persisted across tabs/reloads)
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const INACTIVITY_MS = 15 * 60 * 1000;
+    const LAST_ACTIVITY_KEY = 'aicount_last_activity_at';
+
+    const existingTs = Number(localStorage.getItem(LAST_ACTIVITY_KEY) || 0);
+    if (existingTs > 0 && Date.now() - existingTs >= INACTIVITY_MS) {
+      sessionStorage.setItem(
+        'aicount_idle_logout_notice',
+        'You were automatically signed out after 15 minutes of inactivity.',
+      );
+      localStorage.removeItem(LAST_ACTIVITY_KEY);
+      void dispatch(logout()).finally(() => navigate('/login'));
+      return;
+    }
+
+    const markActive = () => {
+      localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
+    };
+    markActive();
+
+    const checkIdle = () => {
+      const last = Number(localStorage.getItem(LAST_ACTIVITY_KEY) || 0);
+      if (last > 0 && Date.now() - last >= INACTIVITY_MS) {
+        sessionStorage.setItem(
+          'aicount_idle_logout_notice',
+          'You were automatically signed out after 15 minutes of inactivity.',
+        );
+        localStorage.removeItem(LAST_ACTIVITY_KEY);
+        void dispatch(logout()).finally(() => navigate('/login'));
+      }
+    };
+
+    const events: Array<keyof WindowEventMap> = [
+      'mousemove',
+      'mousedown',
+      'keydown',
+      'scroll',
+      'touchstart',
+      'click',
+    ];
+    events.forEach((ev) => window.addEventListener(ev, markActive, { passive: true }));
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') checkIdle();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    const interval = window.setInterval(checkIdle, 15000);
+
+    return () => {
+      events.forEach((ev) => window.removeEventListener(ev, markActive));
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.clearInterval(interval);
+    };
+  }, [isAuthenticated, dispatch]);
   const hasAuthCallbackParams = (() => {
     const search = new URLSearchParams(window.location.search);
     const hash = new URLSearchParams(
@@ -170,8 +228,8 @@ const AppContent: React.FC = () => {
         return <CatalogView navigate={navigate} />;
       case '/expenses':
         return <ExpensesView navigate={navigate} />;
-      case '/banking':
-        return <BankingView navigate={navigate} />;
+      // case '/banking':
+      //   return <BankingView navigate={navigate} />;
       case '/customers':
         return <CustomersView navigate={navigate} />;
       case '/vendors':
@@ -190,8 +248,8 @@ const AppContent: React.FC = () => {
       case '/settings/business':
       case '/settings/users':
         return <SettingsView navigate={navigate} />;
-      case '/audit-log':
-        return <AuditLogView navigate={navigate} />;
+      // case '/audit-log':
+      //   return <AuditLogView navigate={navigate} />;
       case '/admin/organizations':
         return <OrganizationsView navigate={navigate} />;
       case '/admin/users':

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Eye, EyeOff, ArrowRight, CheckCircle2, Shield } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { signup, resendVerificationEmail } from '../../features/auth/authSlice';
@@ -20,7 +20,16 @@ export const SignupPage: React.FC<SignupPageProps> = ({ navigate }) => {
   const [successMessage, setSuccessMessage] = useState('');
   const [resending, setResending] = useState(false);
   const [resendMessage, setResendMessage] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
   const loading = authStatus === 'loading';
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
 
   // Simple password strength calculation
   const getPasswordStrength = () => {
@@ -62,6 +71,7 @@ export const SignupPage: React.FC<SignupPageProps> = ({ navigate }) => {
       const result = await dispatch(signup({ name, email, password })).unwrap();
       if (result.requiresEmailConfirmation) {
         setSuccessMessage(`Account created. Check ${email} to confirm your email before signing in.`);
+        setResendCooldown(60);
       } else {
         navigate('/create-organization');
       }
@@ -75,19 +85,25 @@ export const SignupPage: React.FC<SignupPageProps> = ({ navigate }) => {
   };
 
   const handleResendVerification = async () => {
-    if (!email.trim() || resending) return;
+    if (!email.trim() || resending || resendCooldown > 0) return;
     setResending(true);
     setError('');
     setResendMessage('');
     try {
       await dispatch(resendVerificationEmail(email.trim())).unwrap();
       setResendMessage(`A new confirmation email has been sent to ${email.trim()}.`);
+      setResendCooldown(60);
     } catch (errorResponse) {
-      setError(
+      const msg =
         typeof errorResponse === 'object' && errorResponse && 'message' in errorResponse
           ? String((errorResponse as { message: unknown }).message)
-          : 'Unable to resend the confirmation email.',
-      );
+          : 'Unable to resend the confirmation email.';
+      const secMatch = msg.match(/after\s+(\d+)\s+second/i);
+      if (secMatch) {
+        setResendCooldown(Number(secMatch[1]) || 60);
+      } else {
+        setError(msg);
+      }
     } finally {
       setResending(false);
     }
@@ -126,32 +142,51 @@ export const SignupPage: React.FC<SignupPageProps> = ({ navigate }) => {
           </div>
         )}
 
-        {successMessage && (
-          <div className="mb-5 p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xs space-y-2">
-            <p>{successMessage}</p>
-            {resendMessage && <p className="font-medium text-emerald-900">{resendMessage}</p>}
-            <div className="flex items-center gap-3 pt-1">
-              <button
-                type="button"
-                onClick={handleResendVerification}
-                disabled={resending}
-                className="font-medium underline hover:text-emerald-950 disabled:opacity-50 cursor-pointer"
-              >
-                {resending ? 'Sending...' : 'Resend verification email'}
-              </button>
-              <span className="text-emerald-400">|</span>
+        {successMessage ? (
+          <div className="mb-2 p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xs space-y-3">
+            <div className="flex items-start gap-2">
+              <CheckCircle2 size={16} className="text-emerald-700 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-semibold text-emerald-950">{successMessage}</p>
+                {resendMessage && <p className="font-medium text-emerald-900">{resendMessage}</p>}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="button"
                 onClick={() => navigate('/login')}
-                className="font-medium underline hover:text-emerald-950 cursor-pointer"
+                className="px-3.5 py-2 bg-slate-950 text-white font-semibold rounded-xs hover:bg-slate-800 cursor-pointer"
               >
                 Go to Sign In
               </button>
+              <button
+                type="button"
+                onClick={handleResendVerification}
+                disabled={resending || resendCooldown > 0}
+                className="font-medium underline hover:text-emerald-950 disabled:opacity-50 cursor-pointer"
+              >
+                {resending
+                  ? 'Sending...'
+                  : resendCooldown > 0
+                    ? `Resend in ${resendCooldown}s`
+                    : 'Resend verification email'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSuccessMessage('');
+                  setResendMessage('');
+                  setError('');
+                  setResendCooldown(0);
+                }}
+                className="text-slate-600 hover:text-slate-900 underline cursor-pointer"
+              >
+                Use another email
+              </button>
             </div>
           </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">
               Full Legal Name
@@ -253,6 +288,7 @@ export const SignupPage: React.FC<SignupPageProps> = ({ navigate }) => {
             )}
           </button>
         </form>
+        )}
 
         <div className="mt-6 text-center text-xs text-slate-500">
           Already registered?{' '}

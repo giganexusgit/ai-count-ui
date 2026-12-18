@@ -67,7 +67,7 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, calculations }) 
         </div>
 
         {/* Dual Cards: Billed From vs Billed To */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-4 mb-6">
           {/* Billed From */}
           <div className="p-4 border border-neutral-200 rounded-xs bg-white">
             <div className="text-[10px] font-bold font-mono uppercase text-neutral-400 mb-2 flex items-center justify-between">
@@ -132,7 +132,7 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, calculations }) 
                   <tr key={item.id || idx} className="hover:bg-neutral-50/80 transition-colors">
                     <td className="p-3 text-neutral-400 text-left">{idx + 1}</td>
                     <td className="p-3 font-sans text-neutral-900 font-medium">
-                      <div>{item.description || 'Untitled Item'}</div>
+                      <div>{item.description || item.productName || 'Untitled Item'}</div>
                     </td>
                     <td className="p-3 text-center text-neutral-500">{item.hsn || '-'}</td>
                     <td className="p-3 text-right font-bold text-neutral-900">
@@ -150,7 +150,7 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, calculations }) 
         </div>
 
         {/* Summary Block: Bank Info + Modern Calculation Box */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 mb-6">
+        <div className="grid grid-cols-1 md:grid-cols-12 print:grid-cols-12 gap-6 mb-6">
           {/* Left Column: Bank & Remittance */}
           <div className="md:col-span-6 space-y-4">
             <div className="p-4 bg-neutral-50 border border-neutral-200 rounded-xs">
@@ -262,7 +262,7 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, calculations }) 
       </div>
 
       {/* Modern Footer */}
-      <div className="border-t border-neutral-200 pt-4 mt-6 grid grid-cols-1 md:grid-cols-2 gap-4 items-end text-xs">
+      <div className="border-t border-neutral-200 pt-4 mt-6 grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-4 items-end text-xs">
         <div>
           <span className="text-[9.5px] font-mono font-bold uppercase text-neutral-500 block mb-1">
             Terms & Commercial Notes

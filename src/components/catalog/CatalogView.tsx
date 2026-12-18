@@ -223,7 +223,7 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
       salePrice: String(p.salePrice ?? p.rate ?? 0),
       purchasePrice: p.purchasePrice != null ? String(p.purchasePrice) : '',
       unit: p.unit || 'Pieces',
-      openingStock: String(p.openingStock ?? 0),
+      openingStock: String(p.currentStock ?? 0),
     });
     setProductError('');
     setIsProductModalOpen(true);
@@ -256,7 +256,23 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
     };
     try {
       if (editProductId) {
+        const orig = productsState.items.find((p) => p.id === editProductId);
+        const nextStock = parseFloat(productForm.openingStock);
         await dispatch(updateProduct({ id: editProductId, payload })).unwrap();
+        if (
+          !Number.isNaN(nextStock) &&
+          nextStock >= 0 &&
+          orig &&
+          nextStock !== Number(orig.currentStock ?? 0)
+        ) {
+          await dispatch(
+            recordStockAdjustment({
+              productId: editProductId,
+              targetStock: nextStock,
+              notes: 'Updated via Edit Product',
+            }),
+          ).unwrap();
+        }
       } else {
         await dispatch(createProduct(payload)).unwrap();
       }
@@ -525,15 +541,25 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
       !q ||
       p.name.toLowerCase().includes(q) ||
       (p.sku ?? '').toLowerCase().includes(q) ||
-      (p.hsn ?? '').toLowerCase().includes(q);
+      (p.hsn ?? '').toLowerCase().includes(q) ||
+      (p.brandName ?? '').toLowerCase().includes(q) ||
+      (p.tyreSize ?? '').toLowerCase().includes(q) ||
+      (p.pattern ?? '').toLowerCase().includes(q) ||
+      (p.manufacturerProductCode ?? '').toLowerCase().includes(q) ||
+      (p.materialCode ?? '').toLowerCase().includes(q) ||
+      (p.liSi ?? '').toLowerCase().includes(q);
     const matchesCat = !filterCategoryId || p.categoryId === filterCategoryId;
     const matchesBrand = !filterBrandId || p.brandId === filterBrandId;
     const matchesLowStock =
-      !lowStockOnly || Number(p.currentStock ?? 0) <= Number(p.lowStockThreshold ?? 5);
+      !lowStockOnly ||
+      (p.isActivated !== false &&
+        Number(p.currentStock ?? 0) <= Number(p.lowStockThreshold ?? 5));
     return matchesSearch && matchesCat && matchesBrand && matchesLowStock;
   });
   const lowStockCount = productsState.items.filter(
-    (p) => Number(p.currentStock ?? 0) <= Number(p.lowStockThreshold ?? 5),
+    (p) =>
+      p.isActivated !== false &&
+      Number(p.currentStock ?? 0) <= Number(p.lowStockThreshold ?? 5),
   ).length;
   const filteredBrands = brandsState.items.filter(
     (b) => !q || b.name.toLowerCase().includes(q) || (b.description ?? '').toLowerCase().includes(q),
@@ -1595,19 +1621,19 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
                     ))}
                   </select>
                 </div>
-                {!editProductId && (
-                  <div>
-                    <label className="block font-medium text-slate-700 mb-1">Opening Stock</label>
-                    <input
-                      type="number"
-                      step="any"
-                      min="0"
-                      value={productForm.openingStock}
-                      onChange={setProductField('openingStock')}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono focus:outline-none focus:border-slate-900"
-                    />
-                  </div>
-                )}
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    {editProductId ? 'Current Stock' : 'Opening Stock'}
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    value={productForm.openingStock}
+                    onChange={setProductField('openingStock')}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono focus:outline-none focus:border-slate-900"
+                  />
+                </div>
               </div>
 
               <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">

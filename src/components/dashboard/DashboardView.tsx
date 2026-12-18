@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   TrendingUp,
   TrendingDown,
@@ -34,7 +34,11 @@ import {
   ResponsiveContainer
 } from 'recharts';
 import { useAccounting } from '../../context/AccountingContext';
-import { useAppSelector } from '../../app/hooks';
+import { useAppDispatch, useAppSelector } from '../../app/hooks';
+import { fetchJournalEntries } from '../../features/journalEntries/journalEntriesSlice';
+import { fetchCategories } from '../../features/categories/categoriesSlice';
+import { fetchBills } from '../../features/purchases/purchasesSlice';
+import { fetchAccounts } from '../../features/accounts/accountsSlice';
 import { formatINR, formatDate } from '../../utils/formatters';
 import { Transaction } from '../../types';
 
@@ -49,10 +53,26 @@ interface DashboardViewProps {
 // shows an explicit empty state instead of a fabricated trend.
 export const DashboardView: React.FC<DashboardViewProps> = ({ navigate }) => {
   const { currentOrg, metrics, invoices, expenses, customers, reviewItems } = useAccounting();
+  const dispatch = useAppDispatch();
+  const activeOrganizationId = useAppSelector(
+    (state) => state.organizations.activeOrganizationId,
+  );
   const journalState = useAppSelector((state) => state.journalEntries);
   const categoriesState = useAppSelector((state) => state.categories);
   const [chartPeriod, setChartPeriod] = useState<'Monthly' | 'Quarterly'>('Monthly');
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
+
+  useEffect(() => {
+    if (!activeOrganizationId) return;
+    if (journalState.status === 'idle') {
+      dispatch(fetchJournalEntries());
+    }
+    if (categoriesState.listStatus === 'idle') {
+      dispatch(fetchCategories({ page: 1, limit: 100 }));
+    }
+    dispatch(fetchBills());
+    dispatch(fetchAccounts());
+  }, [activeOrganizationId, journalState.status, categoriesState.listStatus, dispatch]);
 
   const todayFormatted = new Intl.DateTimeFormat('en-IN', {
     weekday: 'long',

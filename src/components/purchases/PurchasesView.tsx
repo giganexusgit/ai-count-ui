@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Plus,
   Search,
@@ -14,6 +14,7 @@ import {
   Loader2,
   ShieldCheck,
   FileText,
+  ChevronDown,
 } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
@@ -35,6 +36,9 @@ import {
   cancelBill,
 } from '../../features/purchases/purchasesSlice';
 import { fetchAccounts } from '../../features/accounts/accountsSlice';
+import { fetchProducts } from '../../features/products/productsSlice';
+import { productsApi } from '../../api/productsApi';
+import type { Product } from '../../api/productsTypes';
 import { VendorPaymentStatus } from '../../api/vendorPaymentsTypes';
 import type { VendorPayment } from '../../api/vendorPaymentsTypes';
 import type { PurchaseBill } from '../../api/purchasesTypes';
@@ -270,6 +274,145 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
   const [gstRate, setGstRate] = useState('18');
   const [itcEligible, setItcEligible] = useState(true);
 
+  // Dynamic Catalogue & Tyre Size selection (backed by PostgreSQL products + price lists)
+  const productsState = useAppSelector((state) => state.products);
+  const [selectedCatalogBrand, setSelectedCatalogBrand] = useState('');
+  const [tyreSizeSearch, setTyreSizeSearch] = useState('');
+  const [catalogSearchResults, setCatalogSearchResults] = useState<Product[]>([]);
+  const [catalogSearching, setCatalogSearching] = useState(false);
+  const [selectedCatalogProduct, setSelectedCatalogProduct] = useState<Product | null>(null);
+  const [billQuantity, setBillQuantity] = useState('1');
+  const [unitExclusiveRate, setUnitExclusiveRate] = useState<number | null>(null);
+  const [selectedProductHsn, setSelectedProductHsn] = useState('');
+  const [catalogDropdownOpen, setCatalogDropdownOpen] = useState(false);
+  const catalogBoxRef = useRef<HTMLDivElement>(null);
+  const catalogSearchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!catalogDropdownOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (catalogBoxRef.current && !catalogBoxRef.current.contains(e.target as Node)) {
+        setCatalogDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    catalogSearchInputRef.current?.focus();
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [catalogDropdownOpen]);
+
+  useEffect(() => {
+    if (isRecordModalOpen && productsState.status === 'idle') {
+      dispatch(fetchProducts());
+    }
+  }, [isRecordModalOpen, productsState.status, dispatch]);
+
+  const catalogBrands = useMemo(() => {
+    const set = new Set<string>();
+    for (const p of productsState.items) {
+      const b = (p.brandName || p.brand?.name || '').trim();
+      if (b) set.add(b);
+    }
+    if (set.size === 0) {
+      set.add('Bridgestone');
+      set.add('Continental');
+    }
+    return Array.from(set).sort();
+  }, [productsState.items]);
+
+  useEffect(() => {
+    if (!isRecordModalOpen) return;
+    let cancelled = false;
+    const query = [selectedCatalogBrand, tyreSizeSearch.trim()].filter(Boolean).join(' ');
+    const timer = setTimeout(async () => {
+      setCatalogSearching(true);
+      try {
+        const res = await productsApi.search(query, 60);
+        if (!cancelled) {
+          const filtered = selectedCatalogBrand
+            ? res.data.filter(
+                (p) =>
+                  (p.brandName || p.brand?.name || '').toLowerCase() ===
+                  selectedCatalogBrand.toLowerCase(),
+              )
+            : res.data;
+          setCatalogSearchResults(filtered);
+        }
+      } catch {
+        if (!cancelled) {
+          setCatalogSearchResults([]);
+        }
+      } finally {
+        if (!cancelled) setCatalogSearching(false);
+      }
+    }, 150);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isRecordModalOpen, selectedCatalogBrand, tyreSizeSearch]);
+
+  const handleSelectCatalogProduct = async (productId: string) => {
+    if (!productId) {
+      setSelectedCatalogProduct(null);
+      setUnitExclusiveRate(null);
+      setSelectedProductHsn('');
+      return;
+    }
+    const prod =
+      catalogSearchResults.find((p) => p.id === productId) ||
+      productsState.items.find((p) => p.id === productId) ||
+      null;
+    if (!prod) return;
+
+    setSelectedCatalogProduct(prod);
+    const qty = Math.max(1, parseFloat(billQuantity) || 1);
+    const initialGst = Number(prod.gstRate || prod.taxRate?.rate || 18);
+    const rawPrice = Number(prod.dealerPrice ?? prod.purchasePrice ?? prod.rcp ?? prod.salePrice ?? 0);
+    const initialRate =
+      prod.priceIncludesGst && initialGst > 0
+        ? Math.round((rawPrice / (1 + initialGst / 100)) * 100) / 100
+        : rawPrice;
+
+    setSelectedProductHsn(prod.hsn || prod.taxRate?.hsnCode || '40111010');
+    setGstRate(String(initialGst));
+    setUnitExclusiveRate(initialRate);
+    if (initialRate > 0) {
+      setTaxableAmount(String(Math.round(qty * initialRate * 100) / 100));
+    }
+
+    try {
+      const [info, activated] = await Promise.all([
+        productsApi.getPriceInfo(prod.id).catch(() => null),
+        prod.isActivated === false && prod.masterProductId
+          ? productsApi.activateMaster(prod.masterProductId).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      if (activated?.id) {
+        setSelectedCatalogProduct(activated);
+      }
+      if (info) {
+        const nextGst = Number(info.applicableGstRate ?? initialGst);
+        const nextRate = Number(info.exclusiveRate ?? initialRate);
+        setSelectedProductHsn(info.hsn || info.taxConfig?.hsnCode || prod.hsn || '40111010');
+        setGstRate(String(nextGst));
+        setUnitExclusiveRate(nextRate);
+        if (nextRate > 0) {
+          setTaxableAmount(String(Math.round(qty * nextRate * 100) / 100));
+        }
+      }
+    } catch {
+      // keep initial values
+    }
+  };
+
+  const handleBillQuantityChange = (val: string) => {
+    setBillQuantity(val);
+    const qty = parseFloat(val);
+    if (unitExclusiveRate !== null && !Number.isNaN(qty) && qty > 0) {
+      setTaxableAmount(String(Math.round(qty * unitExclusiveRate * 100) / 100));
+    }
+  };
+
   const openBillModal = () => {
     if (!selectedVendorId && vendors.length > 0) {
       setSelectedVendorId(vendors[0].id);
@@ -309,6 +452,8 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
       return;
     }
     const rate = parseFloat(gstRate) || 0;
+    const qty = Math.max(0.0001, parseFloat(billQuantity) || 1);
+    const computedUnitPrice = Math.round((taxable / qty) * 100) / 100;
 
     setBillBusy('create');
     setBillError('');
@@ -322,10 +467,13 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
           itcEligible,
           items: [
             {
-              description: 'Industrial Inward Material Purchase',
-              hsn: '7208',
-              quantity: 1,
-              unitPrice: taxable,
+              ...(selectedCatalogProduct ? { productId: selectedCatalogProduct.id } : {}),
+              description: selectedCatalogProduct
+                ? selectedCatalogProduct.name
+                : 'Industrial Inward Material Purchase',
+              hsn: selectedProductHsn || '40111010',
+              quantity: qty,
+              unitPrice: computedUnitPrice,
               taxRate: rate,
               itcEligible,
             },
@@ -336,6 +484,10 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
       setBillSuccess('Purchase bill saved as DRAFT.');
       setBillNumber('');
       setTaxableAmount('');
+      setSelectedCatalogProduct(null);
+      setTyreSizeSearch('');
+      setBillQuantity('1');
+      setUnitExclusiveRate(null);
     } catch (err) {
       setBillError(getApiErrorMessage(err, 'Failed to create the purchase bill.'));
     } finally {
@@ -1083,6 +1235,180 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                     className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono focus:outline-none focus:border-slate-900"
                   />
                 </div>
+              </div>
+
+              {/* Dynamic Catalogue & Tyre Size Selector */}
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xs space-y-3">
+                <div className="grid grid-cols-12 gap-3">
+                  <div className="col-span-8">
+                    <label className="block font-medium text-slate-700 mb-1">
+                      Catalogue / Brand
+                    </label>
+                    <select
+                      value={selectedCatalogBrand}
+                      onChange={(e) => {
+                        setSelectedCatalogBrand(e.target.value);
+                        setSelectedCatalogProduct(null);
+                        setUnitExclusiveRate(null);
+                      }}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900 bg-white"
+                    >
+                      <option value="">All Catalogues</option>
+                      {catalogBrands.map((b) => (
+                        <option key={b} value={b}>
+                          {b}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="col-span-4">
+                    <label className="block font-medium text-slate-700 mb-1">
+                      Qty *
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      step="any"
+                      value={billQuantity}
+                      onChange={(e) => handleBillQuantityChange(e.target.value)}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono focus:outline-none focus:border-slate-900 bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div ref={catalogBoxRef} className="relative">
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Select Tyre Size &amp; Product
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setCatalogDropdownOpen((prev) => !prev)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xs bg-white focus:outline-none focus:border-slate-900 flex items-center justify-between gap-2 text-left"
+                  >
+                    <span className={selectedCatalogProduct ? 'text-slate-900 font-medium truncate' : 'text-slate-400 truncate'}>
+                      {selectedCatalogProduct
+                        ? `${selectedCatalogProduct.name}${
+                            selectedCatalogProduct.manufacturerProductCode || selectedCatalogProduct.materialCode
+                              ? ` [${selectedCatalogProduct.manufacturerProductCode || selectedCatalogProduct.materialCode}]`
+                              : ''
+                          }`
+                        : 'Search tyre size (195/65R15), pattern, or code...'}
+                    </span>
+                    <span className="flex items-center gap-1 shrink-0 text-slate-400">
+                      {selectedCatalogProduct && (
+                        <span
+                          role="button"
+                          tabIndex={-1}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleSelectCatalogProduct('');
+                            setTyreSizeSearch('');
+                          }}
+                          title="Clear product"
+                          className="p-0.5 hover:text-slate-700"
+                        >
+                          <X size={13} />
+                        </span>
+                      )}
+                      <ChevronDown size={14} />
+                    </span>
+                  </button>
+
+                  {catalogDropdownOpen && (
+                    <div className="absolute z-40 left-0 right-0 mt-1 bg-white border border-slate-300 rounded-xs shadow-xl">
+                      <div className="p-2 border-b border-slate-200 flex items-center gap-2 bg-slate-50">
+                        <Search size={13} className="text-slate-400 shrink-0" />
+                        <input
+                          ref={catalogSearchInputRef}
+                          type="text"
+                          value={tyreSizeSearch}
+                          onChange={(e) => setTyreSizeSearch(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') {
+                              setCatalogDropdownOpen(false);
+                            } else if (e.key === 'Enter' && catalogSearchResults.length > 0) {
+                              e.preventDefault();
+                              void handleSelectCatalogProduct(catalogSearchResults[0].id);
+                              setCatalogDropdownOpen(false);
+                              setTyreSizeSearch('');
+                            }
+                          }}
+                          placeholder="Search size (195/65 R15), pattern, code..."
+                          className="w-full bg-transparent text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                        />
+                        {catalogSearching && (
+                          <Loader2 size={12} className="animate-spin text-slate-400 shrink-0" />
+                        )}
+                        {tyreSizeSearch && (
+                          <button
+                            type="button"
+                            onClick={() => setTyreSizeSearch('')}
+                            className="text-slate-400 hover:text-slate-700"
+                          >
+                            <X size={12} />
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="max-h-56 overflow-y-auto divide-y divide-slate-100">
+                        {catalogSearchResults.length === 0 ? (
+                          <div className="px-3 py-4 text-center text-slate-500 text-xs">
+                            {catalogSearching ? 'Searching catalogue...' : 'No matching tyres found.'}
+                          </div>
+                        ) : (
+                          catalogSearchResults.map((p) => {
+                            const code = p.manufacturerProductCode || p.materialCode || p.sku;
+                            const isSelected = p.id === selectedCatalogProduct?.id;
+                            return (
+                              <button
+                                key={p.id}
+                                type="button"
+                                onClick={() => {
+                                  void handleSelectCatalogProduct(p.id);
+                                  setCatalogDropdownOpen(false);
+                                  setTyreSizeSearch('');
+                                }}
+                                className={`w-full px-3 py-2 text-left hover:bg-slate-100 flex items-center justify-between gap-2 ${
+                                  isSelected ? 'bg-slate-100 font-semibold' : ''
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <div className="text-xs text-slate-900 truncate">{p.name}</div>
+                                  <div className="text-[10px] font-mono text-slate-500 truncate">
+                                    {[p.brandName || p.brand?.name, p.pattern, p.liSi, code ? `Code: ${code}` : '']
+                                      .filter(Boolean)
+                                      .join(' · ')}
+                                  </div>
+                                </div>
+                                {p.rcp && (
+                                  <span className="text-xs font-mono font-semibold text-slate-900 shrink-0">
+                                    {formatINR(Number(p.rcp), false)}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {selectedCatalogProduct && (
+                  <div className="text-[11px] font-mono text-slate-600 flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200">
+                    <span>
+                      HSN: <strong>{selectedProductHsn || '40111010'}</strong>
+                      {selectedCatalogProduct.tyreSize ? ` · Size: ${selectedCatalogProduct.tyreSize}` : ''}
+                      {selectedCatalogProduct.pattern ? ` · Pattern: ${selectedCatalogProduct.pattern}` : ''}
+                    </span>
+                    {unitExclusiveRate !== null && (
+                      <span>
+                        Base Rate: <strong>{formatINR(unitExclusiveRate)}</strong>/unit
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">

@@ -19,6 +19,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ navigate }) => {
   const [needsVerification, setNeedsVerification] = useState(false);
   const [resending, setResending] = useState(false);
   const [resendMessage, setResendMessage] = useState('');
+  const [idleNotice] = useState(() => {
+    const msg = sessionStorage.getItem('aicount_idle_logout_notice') || '';
+    if (msg) sessionStorage.removeItem('aicount_idle_logout_notice');
+    return msg;
+  });
   const loading = authStatus === 'loading';
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -37,6 +42,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ navigate }) => {
 
     try {
       await dispatch(login({ email, password })).unwrap();
+      localStorage.setItem('aicount_last_activity_at', String(Date.now()));
       navigate('/dashboard');
     } catch (error) {
       const errorMessage =
@@ -101,6 +107,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ navigate }) => {
             Access your multi-tenant financial ledgers & GST compliance hub
           </p>
         </div>
+
+        {idleNotice && !error && (
+          <div className="mb-5 p-3 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-xs">
+            {idleNotice}
+          </div>
+        )}
 
         {error && (
           <div className="mb-5 p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xs space-y-2">

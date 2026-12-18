@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Plus, Search, X, Download, Upload } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import {
@@ -8,6 +8,7 @@ import {
   updateCustomer,
   deleteCustomer,
 } from '../../features/customers/customersSlice';
+import { fetchInvoices } from '../../features/invoices/invoicesSlice';
 import { formatINR, validateGSTIN } from '../../utils/formatters';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { customersApi } from '../../api/customersApi';
@@ -37,6 +38,14 @@ const emptyForm = {
 export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
   const dispatch = useAppDispatch();
   const { items: customers, status, error: reduxError } = useAppSelector((state) => state.customers);
+  const invoicesState = useAppSelector((state) => state.invoices);
+  const activeOrganizationId = useAppSelector((state) => state.organizations.activeOrganizationId);
+
+  useEffect(() => {
+    if (activeOrganizationId && invoicesState.status === 'idle') {
+      dispatch(fetchInvoices());
+    }
+  }, [activeOrganizationId, invoicesState.status, dispatch]);
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -319,7 +328,29 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
     }
   };
 
-  const totalOutstanding = customers.reduce((sum, c) => sum + (c.outstandingBalance ?? 0), 0);
+  const receivableByCustomerId = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const inv of invoicesState.items) {
+      const st = (inv.status || '').toUpperCase();
+      if (st === 'PAID' || st === 'CANCELLED' || st === 'DRAFT') continue;
+      map.set(inv.customerId, (map.get(inv.customerId) || 0) + Number(inv.grandTotal || 0));
+    }
+    return map;
+  }, [invoicesState.items]);
+
+  const getCustomerReceivable = (cust: Customer) => {
+    const fromInvoices = receivableByCustomerId.get(cust.id) || 0;
+    return fromInvoices > 0 ? fromInvoices : (cust.outstandingBalance ?? 0);
+  };
+
+  const totalOutstanding = customers.reduce((sum, c) => sum + getCustomerReceivable(c), 0);
+  const gstRegisteredCount = customers.filter((c) => Boolean(c.gstin?.trim())).length;
+  const averageCreditTerms =
+    customers.length > 0
+      ? Math.round(
+          customers.reduce((sum, c) => sum + (c.paymentTermsDays ?? 30), 0) / customers.length,
+        )
+      : 30;
   const gstinValidation = validateGSTIN(form.gstin);
 
   const renderFormFields = (isEdit: boolean) => {
@@ -631,7 +662,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
             {customers.length} Companies
           </div>
           <div className="mt-1 text-[10px] font-mono text-slate-500">
-            All registered for B2B GST e-invoicing
+            {gstRegisteredCount} GST-registered · {customers.length - gstRegisteredCount} unregistered
           </div>
         </div>
 
@@ -652,10 +683,10 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
             Average Credit Terms
           </div>
           <div className="text-xl font-bold font-mono text-slate-950 mt-1.5">
-            30 Days
+            {averageCreditTerms} Days
           </div>
           <div className="mt-1 text-[10px] font-mono text-emerald-700">
-            92% on-time settlement index
+            Across {customers.length} customer{customers.length === 1 ? '' : 's'}
           </div>
         </div>
       </div>
@@ -785,10 +816,11 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
                     {formatINR(cust.creditLimit ?? 0, false)}
                   </td>
                   <td
-                    className={`text-right font-mono font-bold whitespace-nowrap ${(cust.outstandingBalance ?? 0) > 0 ? 'text-amber-700' : 'text-slate-900'
-                      }`}
+                    className={`text-right font-mono font-bold whitespace-nowrap ${
+                      getCustomerReceivable(cust) > 0 ? 'text-amber-700' : 'text-slate-900'
+                    }`}
                   >
-                    {formatINR(cust.outstandingBalance ?? 0)}
+                    {formatINR(getCustomerReceivable(cust))}
                   </td>
                   <td className="text-center whitespace-nowrap">
                     <span className="px-2 py-0.5 text-[10px] font-mono bg-slate-100 text-slate-800 rounded-xs">
@@ -856,7 +888,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({ navigate }) => {
                 <div><span className="text-slate-500">Address:</span> <span className="text-slate-950">{selectedCustomer.address || '—'}</span></div>
                 <div><span className="text-slate-500">City / State:</span> <span className="text-slate-950">{selectedCustomer.city}, {selectedCustomer.state}</span></div>
                 <div><span className="text-slate-500">Credit Limit:</span> <span className="font-mono text-slate-950">{formatINR(selectedCustomer.creditLimit ?? 0, false)}</span></div>
-                <div><span className="text-slate-500">Receivable Due:</span> <span className="font-mono text-amber-700">{formatINR(selectedCustomer.outstandingBalance ?? 0)}</span></div>
+                <div><span className="text-slate-500">Receivable Due:</span> <span className="font-mono text-amber-700">{formatINR(getCustomerReceivable(selectedCustomer))}</span></div>
                 <div><span className="text-slate-500">Payment Terms:</span> <span className="font-mono text-slate-950">Net {selectedCustomer.paymentTermsDays}d</span></div>
               </div>
               <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">

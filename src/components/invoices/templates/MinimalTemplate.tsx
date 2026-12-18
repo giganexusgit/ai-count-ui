@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { InvoiceFormData, InvoiceCalculations } from '../types';
 import { formatINR, formatDate } from '../../../utils/formatters';
 
@@ -31,7 +31,7 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, calculations })
         </div>
 
         {/* Minimal Grid: Issuer, Client & Metadata */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pb-8 border-b border-neutral-200 mb-8 text-xs">
+        <div className="grid grid-cols-1 md:grid-cols-3 print:grid-cols-3 gap-6 pb-8 border-b border-neutral-200 mb-8 text-xs">
           {/* Col 1: Origin */}
           <div>
             <div className="text-[9px] font-mono uppercase tracking-widest text-neutral-400 mb-2">
@@ -112,7 +112,7 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, calculations })
                   <tr key={item.id || idx}>
                     <td className="py-3 text-neutral-400 text-left">{idx + 1}</td>
                     <td className="py-3 font-sans text-neutral-900 font-medium">
-                      {item.description || 'Untitled Item'}
+                      {item.description || item.productName || 'Untitled Item'}
                     </td>
                     <td className="py-3 text-center text-neutral-500">{item.hsn || '-'}</td>
                     <td className="py-3 text-right font-semibold text-neutral-900">
@@ -130,7 +130,7 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, calculations })
         </div>
 
         {/* Minimal Swiss Totals Stack */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-4 border-t border-neutral-900 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-8 pt-4 border-t border-neutral-900 mb-8">
           {/* Left: Payment info in simple mono list */}
           <div className="font-mono text-[10.5px] space-y-1 text-neutral-600">
             <div className="text-[9px] uppercase tracking-widest text-neutral-400 font-bold mb-1">

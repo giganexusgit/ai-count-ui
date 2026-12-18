@@ -41,6 +41,7 @@ import { Invoice } from '../../types';
 import { InvoiceRenderer } from '../invoices/templates/InvoiceRenderer';
 import { InvoiceTemplateId, InvoiceFormData } from '../invoices/types';
 import { INVOICE_TEMPLATES, recalculateInvoice } from '../invoices/mockInvoiceData';
+import { printInvoiceDocument } from '../../utils/printInvoice';
 
 interface SalesViewProps {
   navigate: (route: string) => void;
@@ -712,7 +713,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
 
                   <div className="flex items-center gap-2">
                     <button
-                      onClick={() => window.print()}
+                      onClick={() => printInvoiceDocument('.printable-invoice-root')}
                       className="p-1.5 text-neutral-700 hover:text-neutral-900 border border-neutral-300 hover:bg-neutral-50 rounded-xs flex items-center gap-1 text-xs font-mono"
                     >
                       <Printer size={13} />
@@ -734,7 +735,9 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
                       Line items are loading (GET /invoices/:id)...
                     </div>
                   )}
-                  <InvoiceRenderer data={drawerFormData} calculations={drawerCalculations} />
+                  <div className="printable-invoice-root">
+                    <InvoiceRenderer data={drawerFormData} calculations={drawerCalculations} />
+                  </div>
                 </div>
 
                 {/* Drawer Footer Actions â€” backend lifecycle operations */}

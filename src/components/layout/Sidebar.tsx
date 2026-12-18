@@ -16,7 +16,7 @@ import {
   Lightbulb,
   Settings,
   ShieldCheck,
-  History,
+  // History,
   ChevronLeft,
   ChevronRight,
   X,
@@ -44,7 +44,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const pendingReviewCount = reviewItems.filter((r) => r.status === 'Pending').length;
 
-  const navGroups = [
+  const navGroups: Array<{
+    group: string;
+    items: Array<{
+      label: string;
+      route: string;
+      icon: React.ComponentType<any>;
+      badge?: string;
+      count?: number;
+    }>;
+  }> = [
     {
       group: 'Workspace',
       items: [
@@ -53,7 +62,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { label: 'Sales', route: '/sales', icon: Receipt },
         { label: 'Purchases', route: '/purchases', icon: ShoppingBag },
         { label: 'Expenses', route: '/expenses', icon: CreditCard },
-        { label: 'Banking', route: '/banking', icon: Building2 },
+        // { label: 'Banking', route: '/banking', icon: Building2 },
       ],
     },
     {
@@ -67,39 +76,44 @@ export const Sidebar: React.FC<SidebarProps> = ({
     {
       group: 'Compliance',
       items: [
-        { label: 'GST', route: '/gst', icon: FileSpreadsheet, badge: 'India' },
+        // { label: 'GST', route: '/gst', icon: FileSpreadsheet, badge: 'India' },
         { label: 'Reports', route: '/reports', icon: FileText },
       ],
     },
-    {
-      group: 'Intelligence',
-      items: [
-        { label: 'AI Assistant', route: '/ai-assistant', icon: Bot },
-        { label: 'AI Insights', route: '/insights', icon: Lightbulb },
-        {
-          label: 'Review Queue',
-          route: '/review',
-          icon: SearchCode,
-          count: pendingReviewCount > 0 ? pendingReviewCount : undefined,
-        },
-        { label: 'Document OCR', route: '/ai-assistant/documents', icon: ScanText },
-      ],
-    },
+    // {
+    //   group: 'Intelligence',
+    //   items: [
+    //     { label: 'AI Assistant', route: '/ai-assistant', icon: Bot },
+    //     { label: 'AI Insights', route: '/insights', icon: Lightbulb },
+    //     {
+    //       label: 'Review Queue',
+    //       route: '/review',
+    //       icon: SearchCode,
+    //       count: pendingReviewCount > 0 ? pendingReviewCount : undefined,
+    //     },
+    //     { label: 'Document OCR', route: '/ai-assistant/documents', icon: ScanText },
+    //   ],
+    // },
     {
       group: 'System',
       items: [
         { label: 'Business Settings', route: '/settings/business', icon: Settings },
         { label: 'Users & Roles', route: '/settings/users', icon: ShieldCheck },
-        { label: 'Audit Log', route: '/audit-log', icon: History },
+        // { label: 'Audit Log', route: '/audit-log', icon: History },
       ],
     },
-    {
-      group: 'Platform Administration',
-      items: [
-        { label: 'Organizations', route: '/admin/organizations', icon: Building2 },
-        { label: 'Users', route: '/admin/users', icon: Users },
-      ],
-    },
+    ...(((currentUser as { platformRole?: string } | null)?.platformRole &&
+      (currentUser as { platformRole?: string } | null)?.platformRole !== 'NONE')
+      ? [
+          {
+            group: 'Platform Administration',
+            items: [
+              { label: 'Organizations', route: '/admin/organizations', icon: Building2 },
+              { label: 'Users', route: '/admin/users', icon: Users },
+            ],
+          },
+        ]
+      : []),
   ];
 
   const handleNavClick = (route: string) => {

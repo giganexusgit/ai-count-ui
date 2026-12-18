@@ -14,6 +14,15 @@ export interface InvoiceTemplateMeta {
 export interface InvoiceItemForm {
   id: string;
   productId?: string;
+  productName?: string;
+  productCodeSnapshot?: string;
+  materialCodeSnapshot?: string;
+  tyreSizeSnapshot?: string;
+  patternSnapshot?: string;
+  brandSnapshot?: string;
+  priceSource?: string;
+  priceIncludesGst?: boolean;
+  inclusiveBasePrice?: number;
   description: string;
   hsn: string;
   quantity: number;
@@ -33,6 +42,7 @@ export interface InvoiceBusinessDetails {
   tradeName?: string;
   gstin: string;
   pan: string;
+  cin?: string;
   address: string;
   city: string;
   state: string;
@@ -68,6 +78,13 @@ export interface InvoiceMetadataDetails {
   invoiceDate: string;
   dueDate: string;
   poNumber?: string;
+  doNumber?: string;
+  transporterName?: string;
+  vehicleNumber?: string;
+  lrNumber?: string;
+  shipmentType?: string;
+  ewayBillNo?: string;
+  ewayBillDate?: string;
   paymentTerms: string;
   reverseCharge: boolean;
   isInterstate: boolean;

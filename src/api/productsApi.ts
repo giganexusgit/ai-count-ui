@@ -41,6 +41,50 @@ export const productsApi = {
     } while (all.length < total);
     return { data: all, total, page: 1, limit: all.length || limit };
   },
+  async search(q: string, limit = 50): Promise<ProductListResponse> {
+    const response = await apiClient.get('/products/search', {
+      params: { q, limit },
+    });
+    return unwrapApiResponse<ProductListResponse>(response.data);
+  },
+  async activateMaster(masterProductId: string): Promise<Product> {
+    const response = await apiClient.post('/products/activate', {
+      masterProductId,
+    });
+    return unwrapApiResponse<Product>(response.data);
+  },
+  async getPriceInfo(
+    id: string,
+    priceSource?: string,
+    gstRate?: number,
+  ): Promise<{
+    productId: string;
+    hsn?: string | null;
+    priceSource: string;
+    rawPrice: number;
+    exclusiveRate: number;
+    priceIncludesGst: boolean;
+    applicableGstRate: number;
+    taxConfig?: {
+      id: string;
+      name: string;
+      hsnCode?: string | null;
+      productCategory?: string | null;
+      rate: number;
+      cgstRate: number;
+      sgstRate: number;
+      igstRate: number;
+    } | null;
+    rcp: number | null;
+    mrp: number | null;
+    dealerPrice: number | null;
+    salePrice: number;
+  }> {
+    const response = await apiClient.get(`/products/${id}/price`, {
+      params: { priceSource, gstRate },
+    });
+    return unwrapApiResponse(response.data);
+  },
   async get(id: string): Promise<Product> {
     const response = await apiClient.get(`/products/${id}`);
     return unwrapApiResponse<Product>(response.data);

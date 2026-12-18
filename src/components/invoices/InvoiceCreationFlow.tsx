@@ -11,6 +11,7 @@ import {
 } from './mockInvoiceData';
 import { InvoiceEditor } from './InvoiceEditor';
 import { InvoiceLivePreview } from './InvoiceLivePreview';
+import { InvoiceRenderer } from './templates/InvoiceRenderer';
 import { useAccounting } from '../../context/AccountingContext';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import {
@@ -20,6 +21,7 @@ import {
 import { toCreateInvoiceRequestFromForm } from '../../features/invoices/invoiceMappers';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { formatINR } from '../../utils/formatters';
+import { printInvoiceDocument } from '../../utils/printInvoice';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -174,8 +176,8 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
       setSaveError('Please select a customer before saving the invoice.');
       return;
     }
-    if (!formData.items.some((item) => item.description.trim())) {
-      setSaveError('Please add at least one line item with a description.');
+    if (!formData.items.some((item) => item.description.trim() || item.productId)) {
+      setSaveError('Please add at least one line item with a product or description.');
       return;
     }
 
@@ -321,18 +323,18 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
   return (
     <div className="min-h-screen bg-neutral-100 flex flex-col font-sans">
       {/* Top Application Header Bar */}
-      <header className="sticky top-0 z-10 bg-white border-b border-neutral-200 px-4 sm:px-6 py-3 flex items-center justify-between shadow-2xs">
+      <header className="bg-white border-b border-neutral-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
         <div className="flex items-center gap-3">
           {onBackToSales && (
             <button
               type="button"
               onClick={onBackToSales}
               id="back-to-sales-btn"
-              className="px-3 py-1.5 bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 text-neutral-800 text-xs font-mono font-semibold rounded-xs flex items-center gap-1.5 transition-colors"
+              className="px-3 py-1.5 bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 text-neutral-800 text-xs font-mono font-semibold rounded-xs flex items-center gap-1.5 transition-colors select-none cursor-pointer caret-transparent"
               title="Return to Sales"
             >
               <ArrowLeft size={14} />
-              <span>← Back</span>
+              <span>Back</span>
             </button>
           )}
 
@@ -421,6 +423,8 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
           currentStep={wizardStep}
           setCurrentStep={setWizardStep}
           onPreview={() => setEditorMode('preview')}
+          onSaveDraft={handleGenerateInvoice}
+          isSaving={isSaving}
         />
       </main>
 
@@ -462,7 +466,7 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
             <div className="flex items-center justify-center gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={() => printInvoiceDocument('.printable-invoice-root')}
                 className="flex-1 py-2 px-3 bg-white border border-neutral-300 hover:bg-neutral-50 text-neutral-800 rounded-xs text-xs font-mono font-medium flex items-center justify-center gap-1.5 transition-colors"
               >
                 <Printer size={13} />
@@ -507,6 +511,18 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
               >
                 View in Sales →
               </button>
+            </div>
+            <div className="hidden print:block printable-invoice-root">
+              <InvoiceRenderer
+                data={{
+                  ...formData,
+                  metadata: {
+                    ...formData.metadata,
+                    invoiceNumber: generatedInvoice.invoiceNumber,
+                  },
+                }}
+                calculations={calculations}
+              />
             </div>
           </div>
         </div>
