@@ -1,4 +1,5 @@
 
+
 name: AI Count Frontend - Development Deployment
 
 on:
@@ -48,6 +49,11 @@ jobs:
       - name: Verify Build Output
         run: test -f dist/index.html
 
+      - name: Test VPS SSH Connectivity
+        run: |
+          echo "Testing VPS SSH port..."
+          nc -vz -w 10 "${{ secrets.VPS_HOST }}" "${{ secrets.VPS_PORT }}"
+
       - name: Create Remote Release Directory
         uses: appleboy/ssh-action@v1.2.0
         with:
@@ -92,4 +98,6 @@ jobs:
             mv -Tf "$ROOT/current.next" "$ROOT/current"
 
             echo "Development frontend deployed successfully."
+            echo "Release: ${{ github.sha }}"
+ntend deployed successfully."
             echo "Release: ${{ github.sha }}"
