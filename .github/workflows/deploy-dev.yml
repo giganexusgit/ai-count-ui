@@ -1,12 +1,10 @@
 
-
 name: AI Count Frontend - Development Deployment
 
 on:
   push:
     branches:
       - dev
-
   workflow_dispatch:
 
 permissions:
@@ -19,7 +17,7 @@ concurrency:
 jobs:
   build-and-deploy:
     name: Build and Deploy Development
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, aicount-dev]
     environment: development
 
     steps:
@@ -49,55 +47,39 @@ jobs:
       - name: Verify Build Output
         run: test -f dist/index.html
 
-      - name: Test VPS SSH Connectivity
+      - name: Deploy Development Release
+        shell: bash
         run: |
-          echo "Testing VPS SSH port..."
-          nc -vz -w 10 "${{ secrets.VPS_HOST }}" "${{ secrets.VPS_PORT }}"
+          set -euo pipefail
 
-      - name: Create Remote Release Directory
-        uses: appleboy/ssh-action@v1.2.0
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USERNAME }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          port: ${{ secrets.VPS_PORT || 22 }}
-          script: |
-            mkdir -p /var/www/aicount-ui-dev/releases/${{ github.sha }}
+          ROOT="/var/www/aicount-dev-releases"
+          RELEASE="$ROOT/releases/$GITHUB_SHA"
 
-      - name: Upload Development Build
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USERNAME }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          port: ${{ secrets.VPS_PORT || 22 }}
-          source: "dist/*"
-          target: "/var/www/aicount-ui-dev/releases/${{ github.sha }}"
-          strip_components: 1
-          overwrite: true
+          mkdir -p "$ROOT/releases"
+          mkdir -p "$RELEASE"
 
-      - name: Activate Development Release
-        uses: appleboy/ssh-action@v1.2.0
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USERNAME }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          port: ${{ secrets.VPS_PORT || 22 }}
-          script: |
-            set -e
+          cp -a dist/. "$RELEASE/"
+          chmod -R a+rX "$RELEASE"
 
-            RELEASE="/var/www/aicount-ui-dev/releases/${{ github.sha }}"
-            ROOT="/var/www/aicount-ui-dev"
+          test -f "$RELEASE/index.html"
 
-            test -f "$RELEASE/index.html"
+          ln -s "$RELEASE" "$ROOT/current.next"
+          mv -Tf "$ROOT/current.next" "$ROOT/current"
 
-            chown -R www-data:www-data "$RELEASE"
-            chmod -R 755 "$RELEASE"
+          test -f "$ROOT/current/index.html"
 
-            ln -sfn "$RELEASE" "$ROOT/current.next"
-            mv -Tf "$ROOT/current.next" "$ROOT/current"
+          echo "Development deployment successful."
+          echo "Release: $GITHUB_SHA"
 
-            echo "Development frontend deployed successfully."
-            echo "Release: ${{ github.sha }}"
-ntend deployed successfully."
-            echo "Release: ${{ github.sha }}"
+      - name: Verify DEV Website
+        run: |
+          set -e
+          for attempt in {1..5}; do
+            if curl -fsS https://dev.aicount.giganexus.info/ -o /dev/null; then
+              echo "DEV website HTTP check passed."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "DEV website verification failed."
+          exit 1
