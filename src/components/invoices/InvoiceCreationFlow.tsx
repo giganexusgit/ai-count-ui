@@ -16,6 +16,7 @@ import { useAccounting } from '../../context/AccountingContext';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import {
   createInvoice,
+  updateInvoice,
   finalizeInvoice,
 } from '../../features/invoices/invoicesSlice';
 import { fetchProducts } from '../../features/products/productsSlice';
@@ -38,20 +39,28 @@ import {
   Loader2,
   AlertCircle,
   Eye,
+  Pencil,
 } from 'lucide-react';
 
 interface InvoiceCreationFlowProps {
   onBackToSales?: () => void;
   onInvoiceCreated?: (invoiceId: string) => void;
+  initialInvoiceId?: string;
+  initialFormData?: InvoiceFormData;
 }
 
 export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
   onBackToSales,
   onInvoiceCreated,
+  initialInvoiceId,
+  initialFormData,
 }) => {
   const { currentOrg } = useAccounting();
   const dispatch = useAppDispatch();
   const apiCustomers = useAppSelector((state) => state.customers.items);
+  const [editingInvoiceId, setEditingInvoiceId] = useState<string | null>(
+    initialInvoiceId ?? null,
+  );
 
   // High-level mode: 'wizard' (Form only) vs 'preview' (Full invoice preview)
   // CRITICAL: Initial load starts directly in 'wizard' mode with NO preview rendered.
@@ -60,6 +69,9 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
 
   // Invoice form draft state - clean single-screen defaults
   const [formData, setFormData] = useState<InvoiceFormData>(() => {
+    if (initialFormData) {
+      return initialFormData;
+    }
     const today = new Date().toISOString().slice(0, 10);
     const due = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
     const base: InvoiceFormData = {
@@ -189,19 +201,23 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
     setIsSaving(true);
     setSaveError('');
     try {
-      const created = await dispatch(
-        createInvoice(toCreateInvoiceRequestFromForm(formData, customerId)),
-      ).unwrap();
+      const payload = toCreateInvoiceRequestFromForm(formData, customerId);
+      const saved = editingInvoiceId
+        ? await dispatch(
+            updateInvoice({ id: editingInvoiceId, payload }),
+          ).unwrap()
+        : await dispatch(createInvoice(payload)).unwrap();
 
+      setEditingInvoiceId(saved.id);
       setGeneratedInvoice({
-        id: created.id,
-        invoiceNumber: created.invoiceNumber,
-        customerName: created.customerNameSnapshot || formData.customer.name,
-        grandTotal: Number(created.grandTotal),
+        id: saved.id,
+        invoiceNumber: saved.invoiceNumber,
+        customerName: saved.customerNameSnapshot || formData.customer.name,
+        grandTotal: Number(saved.grandTotal),
         templateId: formData.templateId,
       });
     } catch (err) {
-      setSaveError(getApiErrorMessage(err, 'Failed to create the invoice draft.'));
+      setSaveError(getApiErrorMessage(err, 'Failed to save the invoice draft.'));
     } finally {
       setIsSaving(false);
     }
@@ -346,7 +362,7 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-base font-bold text-neutral-950 tracking-tight flex items-center gap-2">
-                <span>Create Tax Invoice</span>
+                <span>{editingInvoiceId ? 'Edit Tax Invoice' : 'Create Tax Invoice'}</span>
                 <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-800 border border-neutral-300">
                   Draft
                 </span>
@@ -468,7 +484,19 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
               </p>
             </div>
 
-            <div className="flex items-center justify-center gap-2 pt-2">
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setGeneratedInvoice(null);
+                  setEditorMode('wizard');
+                }}
+                className="py-2 px-3 bg-white border border-neutral-300 hover:bg-neutral-50 text-neutral-800 rounded-xs text-xs font-mono font-medium flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <Pencil size={13} />
+                <span>Edit Invoice</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() =>

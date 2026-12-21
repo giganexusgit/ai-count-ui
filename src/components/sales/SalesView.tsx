@@ -15,7 +15,9 @@ import {
   Loader2,
   UserPlus,
   Building2,
+  Pencil,
 } from 'lucide-react';
+import { InvoiceCreationFlow } from '../invoices/InvoiceCreationFlow';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { TablePagination, paginateItems } from '../common/TablePagination';
 import {
@@ -79,6 +81,10 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
+  const [editingDraftData, setEditingDraftData] = useState<{
+    id?: string;
+    formData: InvoiceFormData;
+  } | null>(null);
   const [drawerTemplateId, setDrawerTemplateId] = useState<InvoiceTemplateId>('classic');
   const [actionError, setActionError] = useState('');
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -152,9 +158,14 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
   };
 
   const handleDeleteDraft = (inv: Invoice) => {
-    if (!window.confirm(`Delete draft ${inv.invoiceNumber}? This cannot be undone.`)) return;
+    const msg =
+      inv.apiStatus === 'FINALIZED'
+        ? `Delete finalized invoice ${inv.invoiceNumber}? Its journal entry, GST, and stock will be reversed.`
+        : `Delete ${inv.invoiceNumber}? This cannot be undone.`;
+    if (!window.confirm(msg)) return;
     void runInvoiceAction('Delete', async () => {
       await dispatch(deleteInvoice(inv.id)).unwrap();
+      syncInventoryAndProducts();
       setSelectedInvoiceId(null);
     });
   };
@@ -247,7 +258,120 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
     }
     return true;
   });
+  const buildInvoiceFormData = (inv: Invoice): InvoiceFormData => {
+    const cust = customers.find((c) => c.id === inv.customerId);
+    const invoiceItems = inv.items.map((item: any, idx: number) => {
+      const qty = Number(item.quantity) || 1;
+      const rate = Number(item.unitPrice || item.rate) || 0;
+      const taxable = Number(item.taxableAmount || item.amount) || qty * rate;
+      const gstRate = Number(item.taxRate || item.gstRate) || 18;
+      const taxAmt = Number(item.taxAmount) || (taxable * gstRate) / 100;
+      return {
+        id: item.id || `item_${idx}`,
+        productId: item.productId,
+        description: item.description || 'Line Item',
+        hsn: item.hsnSac || item.hsn || '9987',
+        quantity: qty,
+        unit: item.unit || 'NOS',
+        rate,
+        discountPct: Number(item.discountPct) || 0,
+        gstRate,
+        amount: taxable,
+        cgst: inv.isInterState ? 0 : taxAmt / 2,
+        sgst: inv.isInterState ? 0 : taxAmt / 2,
+        igst: inv.isInterState ? taxAmt : 0,
+        total: taxable + taxAmt,
+      };
+    });
+
+    return {
+      templateId: drawerTemplateId,
+      business: {
+        name: currentOrg?.name || 'ACME INDUSTRIES PVT LTD',
+        tradeName: currentOrg?.tradeName || '',
+        gstin: currentOrg?.gstin || '27AABCA1234F1Z5',
+        pan: currentOrg?.pan || 'AABCA1234F',
+        address: currentOrg?.address || 'Plot 42, MIDC Industrial Area',
+        city: currentOrg?.city || 'Mumbai',
+        state: currentOrg?.state || 'Maharashtra (27)',
+        pincode: currentOrg?.pincode || '400093',
+        email: currentOrg?.email || 'billing@acmeindustries.in',
+        phone: currentOrg?.phone || '+91 22 4589 0000',
+        bankName: currentOrg?.bankName || 'HDFC Bank Ltd',
+        accountNumber: currentOrg?.accountNumber || '50200012345678',
+        ifscCode: currentOrg?.ifscCode || 'HDFC0000060',
+        branch: currentOrg?.branch || 'MIDC Andheri East',
+        upiId: currentOrg?.upiId || 'acme@hdfcbank',
+      },
+      customer: {
+        id: inv.customerId,
+        name: inv.customerName,
+        tradeName: cust?.tradeName || '',
+        gstin: inv.customerGstin || cust?.gstin || 'UNREGISTERED',
+        pan: cust?.pan || '',
+        billingAddress: cust?.address || 'Corporate Park, Industrial Estate',
+        shippingAddress: cust?.address || 'Corporate Park, Industrial Estate',
+        city: cust?.city || 'Mumbai',
+        state: cust?.state || inv.placeOfSupply || 'Maharashtra (27)',
+        pincode: '',
+        email: cust?.email || '',
+        phone: cust?.phone || '',
+        placeOfSupply: inv.placeOfSupply || cust?.state || 'Maharashtra (27)',
+      },
+      metadata: {
+        invoiceNumber: inv.invoiceNumber,
+        invoiceDate: inv.date,
+        dueDate: inv.dueDate,
+        poNumber: 'PO-' + (inv.invoiceNumber.replace(/\D/g, '') || '901'),
+        paymentTerms: inv.paymentTerms || 'Net 30 Days',
+        reverseCharge: !!inv.reverseCharge,
+        isInterstate: !!inv.isInterState,
+      },
+      items: invoiceItems,
+      additionalDiscount: 0,
+      shippingCharges: 0,
+      notes: inv.notes || 'Thank you for your business.',
+      termsAndConditions:
+        inv.termsAndConditions ||
+        '1. Payment within 30 days of invoice date.\n2. Interest @ 18% p.a. on overdue payments.\n3. Subject to Mumbai Jurisdiction.',
+      authorizedSignatory: currentUser?.name || 'Authorized Signatory',
+      signatoryTitle: 'Authorized Signatory / Finance Director',
+    };
+  };
+
+  const handleOpenEditInvoice = async (inv: Invoice) => {
+    setSelectedInvoiceId(null);
+    if (inv.items.length > 0) {
+      setEditingDraftData({ id: inv.id, formData: buildInvoiceFormData(inv) });
+      return;
+    }
+    try {
+      const fullApiInv = await dispatch(fetchInvoiceById(inv.id)).unwrap();
+      const fullInv = toUiInvoice(fullApiInv);
+      setEditingDraftData({ id: fullInv.id, formData: buildInvoiceFormData(fullInv) });
+    } catch (err) {
+      setActionError(getApiErrorMessage(err, 'Failed to load invoice items for editing.'));
+    }
+  };
+
   const paginatedInvoices = paginateItems(filteredInvoices, page, pageSize);
+
+  if (editingDraftData) {
+    return (
+      <InvoiceCreationFlow
+        initialInvoiceId={editingDraftData.id}
+        initialFormData={editingDraftData.formData}
+        onBackToSales={() => {
+          setEditingDraftData(null);
+          void dispatch(fetchInvoices());
+        }}
+        onInvoiceCreated={() => {
+          setEditingDraftData(null);
+          void dispatch(fetchInvoices());
+        }}
+      />
+    );
+  }
 
   return (
     <div className="max-w-6xl mx-auto w-full space-y-3 pb-3">
@@ -382,14 +506,14 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
                 <th className="text-right w-28 py-2">Taxable Amt</th>
                 <th className="text-right w-24 py-2">GST</th>
                 <th className="text-right w-32 py-2">Total Amount</th>
-                <th className="text-center w-28 py-2">Status</th>
-                <th className="text-right w-16 py-2"></th>
+                {/* <th className="text-center w-28 py-2">Status</th> */}
+                <th className="text-right w-24 py-2">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredInvoices.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-8 text-center text-slate-400 text-xs font-mono">
+                  <td colSpan={8} className="py-8 text-center text-slate-400 text-xs font-mono">
                     No invoices found matching criteria.
                   </td>
                 </tr>
@@ -424,7 +548,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
                     <td className="text-right font-mono font-bold text-slate-950 whitespace-nowrap py-2">
                       {formatINR(inv.totalAmount)}
                     </td>
-                    <td className="text-center whitespace-nowrap py-2">
+                    {/* <td className="text-center whitespace-nowrap py-2">
                       <span
                         className={`px-2 py-0.5 text-[10px] font-mono rounded-xs font-semibold ${
                           inv.status === 'Paid'
@@ -438,15 +562,36 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
                       >
                         {inv.status === 'Sent' && isOverdue(inv) ? 'Overdue' : inv.status}
                       </span>
-                    </td>
+                    </td> */}
                     <td className="text-right whitespace-nowrap py-2" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        onClick={() => setSelectedInvoiceId(inv.id)}
-                        className="p-1 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-xs"
-                        title="View / Print Tax Invoice"
-                      >
-                        <Eye size={13} />
-                      </button>
+                      <div className="inline-flex items-center gap-1">
+                        {(inv.apiStatus !== 'PAID' && inv.apiStatus !== 'PARTIALLY_PAID') && (
+                          <button
+                            onClick={() => void handleOpenEditInvoice(inv)}
+                            className="p-1 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xs"
+                            title="Edit Invoice"
+                          >
+                            <Pencil size={13} />
+                          </button>
+                        )}
+                        <button
+                          onClick={() => setSelectedInvoiceId(inv.id)}
+                          className="p-1 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-xs"
+                          title="View / Print Tax Invoice"
+                        >
+                          <Eye size={13} />
+                        </button>
+                        {(inv.apiStatus !== 'PAID' && inv.apiStatus !== 'PARTIALLY_PAID') && (
+                          <button
+                            onClick={() => handleDeleteDraft(inv)}
+                            disabled={busyAction !== null}
+                            className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-50 rounded-xs"
+                            title="Delete Invoice"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -618,81 +763,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
         const canFinalize = isDraft && inv.items.length > 0;
         const canCancel = isFinalized || isPartiallyPaid;
 
-        const cust = customers.find((c) => c.id === inv.customerId);
-        const invoiceItems = inv.items.map((item: any, idx: number) => {
-          const qty = Number(item.quantity) || 1;
-          const rate = Number(item.unitPrice || item.rate) || 0;
-          const taxable = Number(item.taxableAmount || item.amount) || qty * rate;
-          const gstRate = Number(item.taxRate || item.gstRate) || 18;
-          const taxAmt = Number(item.taxAmount) || (taxable * gstRate) / 100;
-          return {
-            id: item.id || `item_${idx}`,
-            description: item.description || 'Line Item',
-            hsn: item.hsnSac || item.hsn || '9987',
-            quantity: qty,
-            unit: item.unit || 'NOS',
-            rate: rate,
-            discountPct: Number(item.discountPct) || 0,
-            gstRate: gstRate,
-            amount: taxable,
-            cgst: inv.isInterState ? 0 : taxAmt / 2,
-            sgst: inv.isInterState ? 0 : taxAmt / 2,
-            igst: inv.isInterState ? taxAmt : 0,
-            total: taxable + taxAmt,
-          };
-        });
-
-        const drawerFormData: InvoiceFormData = {
-          templateId: drawerTemplateId,
-          business: {
-            name: currentOrg?.name || 'ACME INDUSTRIES PVT LTD',
-            tradeName: currentOrg?.tradeName || '',
-            gstin: currentOrg?.gstin || '27AABCA1234F1Z5',
-            pan: currentOrg?.pan || 'AABCA1234F',
-            address: currentOrg?.address || 'Plot 42, MIDC Industrial Area',
-            city: currentOrg?.city || 'Mumbai',
-            state: currentOrg?.state || 'Maharashtra (27)',
-            pincode: currentOrg?.pincode || '400093',
-            email: currentOrg?.email || 'billing@acmeindustries.in',
-            phone: currentOrg?.phone || '+91 22 4589 0000',
-            bankName: currentOrg?.bankName || 'HDFC Bank Ltd',
-            accountNumber: currentOrg?.accountNumber || '50200012345678',
-            ifscCode: currentOrg?.ifscCode || 'HDFC0000060',
-            branch: currentOrg?.branch || 'MIDC Andheri East',
-            upiId: currentOrg?.upiId || 'acme@hdfcbank',
-          },
-          customer: {
-            id: inv.customerId,
-            name: inv.customerName,
-            tradeName: cust?.tradeName || '',
-            gstin: inv.customerGstin || cust?.gstin || 'UNREGISTERED',
-            pan: cust?.pan || '',
-            billingAddress: cust?.address || 'Corporate Park, Industrial Estate',
-            shippingAddress: cust?.address || 'Corporate Park, Industrial Estate',
-            city: cust?.city || 'Mumbai',
-            state: cust?.state || inv.placeOfSupply || 'Maharashtra (27)',
-            pincode: '',
-            email: cust?.email || '',
-            phone: cust?.phone || '',
-            placeOfSupply: inv.placeOfSupply || cust?.state || 'Maharashtra (27)',
-          },
-          metadata: {
-            invoiceNumber: inv.invoiceNumber,
-            invoiceDate: inv.date,
-            dueDate: inv.dueDate,
-            poNumber: 'PO-' + (inv.invoiceNumber.replace(/\D/g, '') || '901'),
-            paymentTerms: inv.paymentTerms || 'Net 30 Days',
-            reverseCharge: !!inv.reverseCharge,
-            isInterstate: !!inv.isInterState,
-          },
-          items: invoiceItems,
-          additionalDiscount: 0,
-          shippingCharges: 0,
-          notes: inv.notes || 'Thank you for your business.',
-          termsAndConditions: inv.termsAndConditions || '1. Payment within 30 days of invoice date.\n2. Interest @ 18% p.a. on overdue payments.\n3. Subject to Mumbai Jurisdiction.',
-          authorizedSignatory: currentUser?.name || 'Authorized Signatory',
-          signatoryTitle: 'Authorized Signatory / Finance Director',
-        };
+        const drawerFormData = buildInvoiceFormData(inv);
 
         const drawerCalculations = recalculateInvoice(drawerFormData);
 
@@ -800,6 +871,23 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
                         <span className="text-[11px] font-mono text-amber-700">
                           Loading line items before finalize is available...
                         </span>
+                      )}
+                      {(inv.apiStatus !== 'PAID' && inv.apiStatus !== 'PARTIALLY_PAID') && (
+                        <button
+                          onClick={() => {
+                            setSelectedInvoiceId(null);
+                            setEditingDraftData({
+                              id: inv.id,
+                              formData: drawerFormData,
+                            });
+                          }}
+                          disabled={busyAction !== null || inv.items.length === 0}
+                          className="px-3 py-1.5 bg-neutral-900 disabled:opacity-50 text-white hover:bg-neutral-800 text-xs font-semibold rounded-xs font-mono flex items-center gap-1.5"
+                          title="Edit all details and line items of this invoice"
+                        >
+                          <Pencil size={13} />
+                          <span>Edit Invoice</span>
+                        </button>
                       )}
                       <button
                         onClick={() => {
