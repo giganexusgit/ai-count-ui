@@ -1,24 +1,43 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Building2,
+  Users,
+  Shield,
+  Layers,
+  Key,
   CheckCircle2,
   Plus,
   Save,
+  Trash2,
   AlertCircle,
+  FileCheck2,
+  Lock
 } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
+import { UserRole } from '../../types';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { fetchCurrentOrganization } from '../../features/organizations/organizationsSlice';
+import {
+  fetchMemberships,
+  createInvitation,
+  updateMemberRole,
+  deleteMembership,
+  transferMembershipOwnership,
+} from '../../features/memberships/membershipsSlice';
+import type { Membership } from '../../api/membershipsTypes';
 
 interface SettingsViewProps {
   navigate: (route: string) => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
-  const { currentOrg, updateOrganization } = useAccounting();
+  const { currentOrg, currentUser, updateOrganization } = useAccounting();
   const dispatch = useAppDispatch();
   const { currentStatus, error: orgError } = useAppSelector((state) => state.organizations);
+  const membershipsState = useAppSelector((state) => state.memberships);
+  const memberships = membershipsState.list;
 
-  const [activeTab, setActiveTab] = useState<'profile' | 'coa' | 'integrations'>('profile');
+  const [activeTab, setActiveTab] = useState<'profile' | 'users' | 'coa' | 'integrations'>('profile');
 
   // Org Profile State
   const [name, setName] = useState(currentOrg?.name || '');
@@ -72,7 +91,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
     }
   }, [currentOrg]);
 
-  // Sample standard Chart of Accounts
+  // Invite user state
+  const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteRole, setInviteRole] = useState<UserRole>('Accountant');
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [memberBusyId, setMemberBusyId] = useState<string | null>(null);
+
+  // Team roster comes from GET /memberships. Role UUIDs are learned from the
+  // roster itself (each membership carries its role id + name), the only role
+  // source the existing frontend API layer exposes.
+  useEffect(() => {
+    if (activeTab === 'users' && membershipsState.listStatus === 'idle') {
+      void dispatch(fetchMemberships());
+    }
+  }, [activeTab, membershipsState.listStatus, dispatch]);
+
+  const roleIdFor = (uiRole: UserRole): string | undefined =>
+    memberships.find((m) => m.role?.name?.toUpperCase() === uiRole.toUpperCase())?.role?.id;
+
+  const roleOptions = Array.from(
+    new Map(memberships.map((m) => [m.role?.name ?? '', m.role])).values(),
+  ).filter((r): r is NonNullable<Membership['role']> => r != null && r.name.toUpperCase() !== 'OWNER');
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
@@ -107,6 +147,80 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
     }
   };
 
+  const handleInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!inviteEmail || !currentOrg) return;
+    const roleId = roleIdFor(inviteRole);
+    if (!roleId) {
+      setInviteError(
+        `No "${inviteRole}" role is available in this organization yet. Available roles: ${
+          roleOptions.map((r) => r.name).join(', ') || 'none loaded'
+        }.`,
+      );
+      return;
+    }
+    setInviteError(null);
+    setMemberBusyId('invite');
+    try {
+      await dispatch(createInvitation({ email: inviteEmail.trim(), roleId })).unwrap();
+      setIsInviteModalOpen(false);
+      setInviteEmail('');
+      void dispatch(fetchMemberships());
+    } catch (err: any) {
+      setInviteError(err?.message || 'Failed to send invitation.');
+    } finally {
+      setMemberBusyId(null);
+    }
+  };
+
+  const handleRoleChange = async (membership: Membership, newRoleName: string) => {
+    if (!membership.role || membership.role.name === newRoleName) return;
+    const targetRoleId = memberships.find((m) => m.role?.name === newRoleName)?.role?.id;
+    if (!targetRoleId) return;
+    setMemberBusyId(membership.id);
+    try {
+      await dispatch(
+        updateMemberRole({ id: membership.id, payload: { roleId: targetRoleId } }),
+      ).unwrap();
+      void dispatch(fetchMemberships());
+    } catch (err: any) {
+      window.alert(err?.message || 'Failed to update member role.');
+    } finally {
+      setMemberBusyId(null);
+    }
+  };
+
+  const handleRemoveMember = async (membership: Membership) => {
+    if (!window.confirm('Remove this member from the organization?')) return;
+    setMemberBusyId(membership.id);
+    try {
+      await dispatch(deleteMembership({ id: membership.id })).unwrap();
+      void dispatch(fetchMemberships());
+    } catch (err: any) {
+      window.alert(err?.message || 'Failed to remove member.');
+    } finally {
+      setMemberBusyId(null);
+    }
+  };
+
+  const handleTransferOwnership = async (membership: Membership) => {
+    if (
+      !window.confirm(
+        'Transfer organization ownership to this member? You will lose OWNER privileges.',
+      )
+    )
+      return;
+    setMemberBusyId(membership.id);
+    try {
+      await dispatch(transferMembershipOwnership({ id: membership.id })).unwrap();
+      void dispatch(fetchMemberships());
+    } catch (err: any) {
+      window.alert(err?.message || 'Failed to transfer ownership.');
+    } finally {
+      setMemberBusyId(null);
+    }
+  };
+
   // Sample standard Chart of Accounts
   const chartOfAccounts = [
     { code: '1000', name: 'Current Assets', type: 'Asset', items: ['Cash on Hand', 'HDFC Bank #0060', 'ICICI Bank Operating', 'Trade Debtors (Receivables)', 'Input Tax Credit (GST Asset)'] },
@@ -126,7 +240,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
             Organization Settings & Tenant Administration
           </h1>
           <p className="text-xs text-slate-500 font-mono mt-1">
-            Configure {currentOrg?.name}, statutory identifiers, and chart of accounts
+            Configure {currentOrg?.name}, statutory identifiers, RBAC permissions, and chart of accounts
           </p>
         </div>
 
@@ -150,6 +264,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
         <div className="flex items-center gap-1 border-b border-slate-200 pb-3 overflow-x-auto">
           {[
             { id: 'profile', label: 'Organization Profile' },
+            { id: 'users', label: 'Team & RBAC Roles' },
             { id: 'coa', label: 'Chart of Accounts' },
             { id: 'integrations', label: 'Banking & GST APIs' },
           ].map((tab) => (
@@ -408,6 +523,126 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
           </form>
         )}
 
+        {/* Tab 2: Users & Roles */}
+        {activeTab === 'users' && (
+          <div className="pt-6 space-y-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Tenant Users & Access Privileges
+                </h3>
+                <p className="text-xs text-slate-500 font-mono">
+                  Role-based access control (RBAC): Owner, Admin, Accountant, Viewer
+                </p>
+              </div>
+
+              <button
+                onClick={() => setIsInviteModalOpen(true)}
+                className="bg-slate-950 hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-2 rounded-xs flex items-center gap-1.5 transition-colors"
+              >
+                <Plus size={14} />
+                <span>Invite Team Member</span>
+              </button>
+            </div>
+
+            <div className="border border-slate-200 rounded-xs overflow-hidden">
+              {membershipsState.listStatus === 'loading' && memberships.length === 0 && (
+                <div className="px-4 py-8 text-center text-xs font-mono text-slate-500">
+                  Loading team members from server…
+                </div>
+              )}
+              {membershipsState.listStatus === 'failed' && membershipsState.error && (
+                <div className="px-4 py-3 bg-red-50 border-b border-red-200 text-xs text-red-700 flex items-center justify-between">
+                  <span>{membershipsState.error.message}</span>
+                  <button
+                    onClick={() => dispatch(fetchMemberships())}
+                    className="font-semibold underline"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+              <table className="w-full swiss-table">
+                <thead>
+                  <tr>
+                    <th>Member</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                    <th>Joined</th>
+                    <th className="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {memberships.length === 0 &&
+                    membershipsState.listStatus !== 'loading' && (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-8 text-center text-xs font-mono text-slate-400">
+                          No members found. Invite a team member below.
+                        </td>
+                      </tr>
+                    )}
+                  {memberships.map((m) => (
+                    <tr key={m.id}>
+                      <td className="text-xs font-mono text-slate-600">{m.user_id}</td>
+                      <td>
+                        {m.role?.name === 'OWNER' ? (
+                          <span className="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-slate-900 text-white rounded-xs">
+                            OWNER
+                          </span>
+                        ) : (
+                          <select
+                            value={m.role?.name ?? ''}
+                            onChange={(e) => void handleRoleChange(m, e.target.value)}
+                            disabled={memberBusyId === m.id}
+                            className="px-2 py-1 text-[10px] font-mono border border-slate-300 rounded-xs bg-white disabled:opacity-50"
+                          >
+                            <option value={m.role?.name ?? ''}>{m.role?.name ?? 'Unknown'}</option>
+                            {roleOptions
+                              .filter((r) => r.name !== m.role?.name)
+                              .map((r) => (
+                                <option key={r.id} value={r.name}>
+                                  {r.name}
+                                </option>
+                              ))}
+                          </select>
+                        )}
+                      </td>
+                      <td>
+                        <span className="px-2 py-0.5 text-[10px] font-mono rounded-xs font-semibold bg-emerald-100 text-emerald-900">
+                          {m.status}
+                        </span>
+                      </td>
+                      <td className="text-xs font-mono text-slate-500">
+                        {m.joined_at ? new Date(m.joined_at).toLocaleDateString() : '—'}
+                      </td>
+                      <td className="text-right whitespace-nowrap">
+                        {m.role?.name !== 'OWNER' && (
+                          <>
+                            <button
+                              onClick={() => void handleTransferOwnership(m)}
+                              disabled={memberBusyId === m.id}
+                              className="text-[11px] font-semibold text-slate-900 hover:underline disabled:opacity-50 mr-3"
+                            >
+                              Make Owner
+                            </button>
+                            <button
+                              onClick={() => void handleRemoveMember(m)}
+                              disabled={memberBusyId === m.id}
+                              className="text-[11px] font-semibold text-red-600 hover:underline disabled:opacity-50"
+                            >
+                              Remove
+                            </button>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
         {/* Tab 3: Chart of Accounts */}
         {activeTab === 'coa' && (
           <div className="pt-6 space-y-6 text-xs">
@@ -484,6 +719,71 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
           </div>
         )}
       </div>
+
+      {/* Invite Modal */}
+      {isInviteModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-300 rounded-xs shadow-2xl w-full max-w-md p-6 space-y-4 text-xs">
+            <h3 className="text-sm font-bold text-slate-950">
+              Invite Team Member to Organization
+            </h3>
+
+            <form onSubmit={handleInvite} className="space-y-3">
+              {inviteError && (
+                <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xs">
+                  {inviteError}
+                </div>
+              )}
+
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Email Address</label>
+                <input
+                  type="email"
+                  required
+                  placeholder="venkat@ca-audit.in"
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">Role & Permissions</label>
+                <select
+                  value={inviteRole}
+                  onChange={(e) => setInviteRole(e.target.value as UserRole)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900 bg-white font-mono"
+                >
+                  <option value="Accountant">Accountant (Vouchers, Ledger & GST filing)</option>
+                  <option value="Admin">Admin (Full settings, users & accounts)</option>
+                  <option value="Viewer">Viewer (Read-only reports access)</option>
+                </select>
+                <p className="mt-1 text-[10px] text-slate-400 font-mono">
+                  Sends a real invitation via POST /memberships/invitations. The member appears
+                  here after they accept.
+                </p>
+              </div>
+
+              <div className="pt-3 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsInviteModalOpen(false)}
+                  className="px-4 py-2 border border-slate-300 rounded-xs text-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={memberBusyId === 'invite'}
+                  className="px-4 py-2 bg-slate-950 text-white rounded-xs font-semibold hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {memberBusyId === 'invite' ? 'Sending…' : 'Send Invitation'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
