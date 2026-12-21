@@ -746,22 +746,22 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
             aria-label={`Select ${p.name}`}
           />
         </td>
-        <td className="text-xs">
-          <div className="font-semibold text-slate-950">{p.name}</div>
-          {p.sku && <div className="text-[11px] font-mono text-slate-500">{p.sku}</div>}
+        <td className="text-xs min-w-[240px] max-w-[360px]">
+          <div className="font-semibold text-slate-950 break-words">{p.name}</div>
+          {p.sku && <div className="text-[11px] font-mono text-slate-500 truncate">{p.sku}</div>}
         </td>
-        <td className="text-xs text-slate-600">{p.category?.name ?? '—'}</td>
+        <td className="text-xs text-slate-600 min-w-[110px] whitespace-nowrap">{p.category?.name ?? '—'}</td>
         {brandManagementEnabled && (
-          <td className="text-xs text-slate-600">{p.brand?.name ?? '—'}</td>
+          <td className="text-xs text-slate-600 min-w-[110px] whitespace-nowrap">{p.brand?.name ?? '—'}</td>
         )}
-        <td className="text-xs font-mono text-slate-600">{p.unit || 'Pieces'}</td>
-        <td className="text-right font-mono text-slate-900 text-xs">
+        <td className="text-xs font-mono text-slate-600 whitespace-nowrap">{p.unit || 'Pieces'}</td>
+        <td className="text-right font-mono text-slate-900 text-xs whitespace-nowrap">
           {formatINR(p.salePrice ?? p.rate ?? 0, false)}
         </td>
-        <td className="text-right font-mono text-slate-600 text-xs">
+        <td className="text-right font-mono text-slate-600 text-xs whitespace-nowrap">
           {p.purchasePrice != null ? formatINR(p.purchasePrice, false) : '—'}
         </td>
-        <td className="text-right font-mono text-xs">
+        <td className="text-right font-mono text-xs whitespace-nowrap">
           <span className={isLow ? 'text-amber-700 font-bold' : 'text-slate-900'}>
             {Number(p.currentStock ?? 0)}
           </span>
@@ -1133,21 +1133,21 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
                         aria-label="Select all products on page"
                       />
                     </th>
-                    <th>Product / SKU</th>
-                    <th>Category</th>
-                    {brandManagementEnabled && <th>Brand</th>}
-                    <th className="w-20">Unit</th>
-                    <th className="text-right w-28">Sale Price</th>
-                    <th className="text-right w-28">Purchase Price</th>
-                    <th className="text-right w-28">Stock</th>
-                    <th className="text-right w-44">Actions</th>
+                    <th className="min-w-[240px]">Product / SKU</th>
+                    <th className="min-w-[110px]">Category</th>
+                    {brandManagementEnabled && <th className="min-w-[110px]">Brand</th>}
+                    <th className="w-20 whitespace-nowrap">Unit</th>
+                    <th className="text-right w-28 whitespace-nowrap">Sale Price</th>
+                    <th className="text-right w-28 whitespace-nowrap">Purchase Price</th>
+                    <th className="text-right w-28 whitespace-nowrap">Stock</th>
+                    <th className="text-right w-44 whitespace-nowrap">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {productsState.loading && productsState.items.length === 0 && (
                     <tr>
                       <td
-                        colSpan={brandManagementEnabled ? 8 : 7}
+                        colSpan={brandManagementEnabled ? 9 : 8}
                         className="py-8 text-center text-xs text-slate-500 font-mono"
                       >
                         Loading products from server…
@@ -1157,7 +1157,7 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
                   {!productsState.loading && filteredProducts.length === 0 && (
                     <tr>
                       <td
-                        colSpan={brandManagementEnabled ? 8 : 7}
+                        colSpan={brandManagementEnabled ? 9 : 8}
                         className="py-8 text-center text-xs text-slate-500 font-mono"
                       >
                         No products found. Use “Add Product” to create the first record.
@@ -1216,12 +1216,12 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
               <table className="w-full text-left swiss-table border-collapse">
                 <thead>
                   <tr>
-                    <th>Product</th>
-                    <th>SKU</th>
-                    <th className="text-right w-28">Opening</th>
-                    <th className="text-right w-28">Current</th>
-                    <th className="text-right w-28">Alert At</th>
-                    <th className="text-right w-56">Quick Actions</th>
+                    <th className="min-w-[240px]">Product</th>
+                    <th className="min-w-[120px]">SKU</th>
+                    <th className="text-right w-28 whitespace-nowrap">Opening</th>
+                    <th className="text-right w-28 whitespace-nowrap">Current</th>
+                    <th className="text-right w-28 whitespace-nowrap">Alert At</th>
+                    <th className="text-right w-56 whitespace-nowrap">Quick Actions</th>
                   </tr>
                 </thead>
                 <tbody>
