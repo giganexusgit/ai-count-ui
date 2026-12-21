@@ -42,6 +42,7 @@ import {
 } from '../../features/brands/brandsSlice';
 import {
   fetchInventoryMovements,
+  fetchLowStockProducts,
   recordStockIn,
   recordStockOut,
   recordStockAdjustment,
@@ -199,7 +200,7 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
   );
   useEffect(() => {
     if (!activeOrganizationId) return;
-    dispatch(fetchProducts());
+    dispatch(fetchProducts({ force: true }));
     dispatch(fetchCategories({ page: 1, limit: 100 }));
     dispatch(fetchAccounts());
   }, [activeOrganizationId, dispatch]);
@@ -211,7 +212,9 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
 
   useEffect(() => {
     if (!activeOrganizationId || activeTab !== 'inventory') return;
-    dispatch(fetchInventoryMovements());
+    dispatch(fetchProducts({ force: true }));
+    dispatch(fetchInventoryMovements({ force: true }));
+    dispatch(fetchLowStockProducts({ force: true }));
   }, [activeOrganizationId, activeTab, dispatch]);
 
   useEffect(() => {
@@ -504,6 +507,8 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
       }
       setIsStockModalOpen(false);
       setStockForm(emptyStockForm);
+      void dispatch(fetchProducts({ force: true }));
+      void dispatch(fetchLowStockProducts({ force: true }));
     } catch (err) {
       setStockError(err instanceof Error ? err.message : 'Stock update failed.');
     } finally {

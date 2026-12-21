@@ -12,6 +12,8 @@ import {
   resetOnOrganizationChange,
   selectOrganization,
 } from '../organizations/organizationsSlice';
+import { finalizeInvoice, cancelInvoice } from '../invoices/invoicesSlice';
+import { finalizeBill, cancelBill } from '../purchases/purchasesSlice';
 
 export interface InventoryState {
   movements: InventoryMovement[];
@@ -115,6 +117,12 @@ const inventorySlice = createSlice({
 
     const onMovementCreated = (state: InventoryState, movement: InventoryMovement) => {
       state.movements.unshift(movement);
+      state.lowStockStatus = 'idle';
+    };
+
+    const markInventoryStale = (state: InventoryState) => {
+      state.movementsStatus = 'idle';
+      state.lowStockStatus = 'idle';
     };
 
     builder.addCase(recordStockIn.fulfilled, (state, action) => {
@@ -126,6 +134,10 @@ const inventorySlice = createSlice({
     builder.addCase(recordStockAdjustment.fulfilled, (state, action) => {
       onMovementCreated(state, action.payload);
     });
+    builder.addCase(finalizeInvoice.fulfilled, markInventoryStale);
+    builder.addCase(cancelInvoice.fulfilled, markInventoryStale);
+    builder.addCase(finalizeBill.fulfilled, markInventoryStale);
+    builder.addCase(cancelBill.fulfilled, markInventoryStale);
   },
 });
 

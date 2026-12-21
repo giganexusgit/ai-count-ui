@@ -26,6 +26,11 @@ import {
   deleteInvoice,
   updateInvoice,
 } from '../../features/invoices/invoicesSlice';
+import { fetchProducts } from '../../features/products/productsSlice';
+import {
+  fetchInventoryMovements,
+  fetchLowStockProducts,
+} from '../../features/inventory/inventorySlice';
 import { toUiInvoice } from '../../features/invoices/invoiceMappers';
 import type { ApiInvoiceStatus, Invoice as ApiInvoice } from '../../api/invoicesTypes';
 import {
@@ -124,12 +129,26 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
     }
   };
 
+  const syncInventoryAndProducts = () => {
+    void dispatch(fetchProducts({ force: true }));
+    void dispatch(fetchInventoryMovements({ force: true }));
+    void dispatch(fetchLowStockProducts({ force: true }));
+  };
+
   const handleFinalize = (inv: Invoice) =>
-    runInvoiceAction('Finalize', () => dispatch(finalizeInvoice(inv.id)).unwrap());
+    runInvoiceAction(
+      'Finalize',
+      () => dispatch(finalizeInvoice(inv.id)).unwrap(),
+      syncInventoryAndProducts,
+    );
 
   const handleCancel = (inv: Invoice) => {
     if (!window.confirm(`Cancel invoice ${inv.invoiceNumber}? The posted journal entry will be reversed.`)) return;
-    void runInvoiceAction('Cancel', () => dispatch(cancelInvoice(inv.id)).unwrap());
+    void runInvoiceAction(
+      'Cancel',
+      () => dispatch(cancelInvoice(inv.id)).unwrap(),
+      syncInventoryAndProducts,
+    );
   };
 
   const handleDeleteDraft = (inv: Invoice) => {
@@ -713,7 +732,12 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
 
                   <div className="flex items-center gap-2">
                     <button
-                      onClick={() => printInvoiceDocument('.printable-invoice-root')}
+                      onClick={() =>
+                        printInvoiceDocument(
+                          '.printable-invoice-root',
+                          selectedInvoice.invoiceNumber,
+                        )
+                      }
                       className="p-1.5 text-neutral-700 hover:text-neutral-900 border border-neutral-300 hover:bg-neutral-50 rounded-xs flex items-center gap-1 text-xs font-mono"
                     >
                       <Printer size={13} />
