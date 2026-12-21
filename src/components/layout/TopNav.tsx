@@ -119,8 +119,6 @@ export const TopNav: React.FC<TopNavProps> = ({
         return { title: 'Financial Intelligence & Insights', category: 'Analytics' };
       case '/settings/business':
         return { title: 'Business Profile & Tax Settings', category: 'System' };
-      case '/settings/users':
-        return { title: 'User Management & Roles', category: 'System' };
       // case '/audit-log':
       //   return { title: 'Audit Trail & Event Log', category: 'Governance' };
       default:
@@ -304,16 +302,6 @@ export const TopNav: React.FC<TopNavProps> = ({
                 >
                   <Settings size={13} className="text-neutral-500" />
                   <span>Business Settings</span>
-                </button>
-                <button
-                  onClick={() => {
-                    setProfileDropdownOpen(false);
-                    navigate('/settings/users');
-                  }}
-                  className="w-full text-left px-3 py-1.5 text-neutral-700 hover:bg-neutral-50 flex items-center gap-2"
-                >
-                  <UserIcon size={13} className="text-neutral-500" />
-                  <span>User & Access Control</span>
                 </button>
               </div>
 

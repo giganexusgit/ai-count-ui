@@ -2,7 +2,6 @@ import { configureStore } from '@reduxjs/toolkit';
 import authReducer from '../features/auth/authSlice';
 import filesReducer from '../features/files/filesSlice';
 import aiReducer from '../features/ai/aiSlice';
-import membershipsReducer from '../features/memberships/membershipsSlice';
 import vendorsReducer from '../features/vendors/vendorsSlice';
 import accountsReducer from '../features/accounts/accountsSlice';
 import journalEntriesReducer from '../features/journalEntries/journalEntriesSlice';
@@ -18,7 +17,6 @@ import vendorPaymentsReducer from '../features/vendorPayments/vendorPaymentsSlic
 import purchasesReducer from '../features/purchases/purchasesSlice';
 import expensesReducer from '../features/expenses/expensesSlice';
 import notificationsReducer from '../features/notifications/notificationsSlice';
-import adminReducer from '../features/admin/adminSlice';
 import brandsReducer from '../features/brands/brandsSlice';
 import inventoryReducer from '../features/inventory/inventorySlice';
 
@@ -30,7 +28,6 @@ export const store = configureStore({
     categories: categoriesReducer,
     products: productsReducer,
     customers: customersReducer,
-    memberships: membershipsReducer,
     vendors: vendorsReducer,
     accounts: accountsReducer,
     journalEntries: journalEntriesReducer,
@@ -43,7 +40,6 @@ export const store = configureStore({
     files: filesReducer,
     ai: aiReducer,
     notifications: notificationsReducer,
-    admin: adminReducer,
     brands: brandsReducer,
     inventory: inventoryReducer,
   },
