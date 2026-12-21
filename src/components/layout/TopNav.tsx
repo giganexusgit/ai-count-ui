@@ -4,7 +4,7 @@ import {
   Bell,
   ChevronDown,
   Building,
-  Plus,
+  // Plus,
   Check,
   LogOut,
   User as UserIcon,
@@ -160,7 +160,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           {orgDropdownOpen && (
             <div className="absolute left-0 mt-1.5 w-72 max-w-[calc(100vw-1.5rem)] bg-white border border-neutral-200 shadow-xl py-1.5 z-50 text-xs animate-in fade-in zoom-in-95 duration-100">
               <div className="px-3 py-1.5 border-b border-neutral-100 text-[10px] font-bold uppercase tracking-widest text-neutral-400">
-                Organizations & Tenants
+                Business Overview
               </div>
 
               <div className="max-h-60 overflow-y-auto py-1">
@@ -208,6 +208,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                 })}
               </div>
 
+              {/* Temporarily disabled while in single-client mode (Wahid Tyres); re-enable for multi-tenant SaaS
               <div className="border-t border-neutral-100 pt-1 px-1">
                 <button
                   onClick={() => {
@@ -221,6 +222,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                   <span>Add New Business Tenant</span>
                 </button>
               </div>
+              */}
             </div>
           )}
         </div>

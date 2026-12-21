@@ -18,6 +18,11 @@ import {
   createInvoice,
   finalizeInvoice,
 } from '../../features/invoices/invoicesSlice';
+import { fetchProducts } from '../../features/products/productsSlice';
+import {
+  fetchInventoryMovements,
+  fetchLowStockProducts,
+} from '../../features/inventory/inventorySlice';
 import { toCreateInvoiceRequestFromForm } from '../../features/invoices/invoiceMappers';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { formatINR } from '../../utils/formatters';
@@ -466,7 +471,12 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
             <div className="flex items-center justify-center gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => printInvoiceDocument('.printable-invoice-root')}
+                onClick={() =>
+                  printInvoiceDocument(
+                    '.printable-invoice-root',
+                    generatedInvoice?.invoiceNumber,
+                  )
+                }
                 className="flex-1 py-2 px-3 bg-white border border-neutral-300 hover:bg-neutral-50 text-neutral-800 rounded-xs text-xs font-mono font-medium flex items-center justify-center gap-1.5 transition-colors"
               >
                 <Printer size={13} />
@@ -481,6 +491,9 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
                   setIsSaving(true);
                   try {
                     await dispatch(finalizeInvoice(generatedInvoice.id)).unwrap();
+                    void dispatch(fetchProducts({ force: true }));
+                    void dispatch(fetchInventoryMovements({ force: true }));
+                    void dispatch(fetchLowStockProducts({ force: true }));
                     const id = generatedInvoice.id;
                     setGeneratedInvoice(null);
                     if (onInvoiceCreated) onInvoiceCreated(id);

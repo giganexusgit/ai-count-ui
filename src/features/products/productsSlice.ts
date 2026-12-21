@@ -10,6 +10,8 @@ import {
   recordStockIn,
   recordStockOut,
 } from '../inventory/inventorySlice';
+import { finalizeInvoice, cancelInvoice } from '../invoices/invoicesSlice';
+import { finalizeBill, cancelBill } from '../purchases/purchasesSlice';
 import type { Product, ProductListResponse, CreateProductDto, UpdateProductDto } from '../../api/productsTypes';
 
 export interface ProductsState {
@@ -180,6 +182,14 @@ const productsSlice = createSlice({
     builder.addCase(recordStockAdjustment.fulfilled, (state, action) => {
       syncProductStock(state, action.payload, action.meta.arg.productId);
     });
+    // Mark products stale so stock is refetched after sales/purchase lifecycle changes
+    const markProductsStale = (state: ProductsState) => {
+      state.status = 'idle';
+    };
+    builder.addCase(finalizeInvoice.fulfilled, markProductsStale);
+    builder.addCase(cancelInvoice.fulfilled, markProductsStale);
+    builder.addCase(finalizeBill.fulfilled, markProductsStale);
+    builder.addCase(cancelBill.fulfilled, markProductsStale);
   },
 });
 

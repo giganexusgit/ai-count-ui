@@ -37,6 +37,10 @@ import {
 } from '../../features/purchases/purchasesSlice';
 import { fetchAccounts } from '../../features/accounts/accountsSlice';
 import { fetchProducts } from '../../features/products/productsSlice';
+import {
+  fetchInventoryMovements,
+  fetchLowStockProducts,
+} from '../../features/inventory/inventorySlice';
 import { productsApi } from '../../api/productsApi';
 import type { Product } from '../../api/productsTypes';
 import { VendorPaymentStatus } from '../../api/vendorPaymentsTypes';
@@ -241,12 +245,26 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
     }
   };
 
+  const syncInventoryAndProducts = () => {
+    void dispatch(fetchProducts({ force: true }));
+    void dispatch(fetchInventoryMovements({ force: true }));
+    void dispatch(fetchLowStockProducts({ force: true }));
+  };
+
   const handleFinalizeBill = (bill: PurchaseBill) =>
-    runBillAction('Finalize', () => dispatch(finalizeBill(bill.id)).unwrap());
+    runBillAction(
+      'Finalize',
+      () => dispatch(finalizeBill(bill.id)).unwrap(),
+      syncInventoryAndProducts,
+    );
 
   const handleCancelBill = (bill: PurchaseBill) => {
     if (!window.confirm(`Cancel purchase bill ${bill.billNumber}? Its posted journal entry will be reversed.`)) return;
-    void runBillAction('Cancel', () => dispatch(cancelBill(bill.id)).unwrap());
+    void runBillAction(
+      'Cancel',
+      () => dispatch(cancelBill(bill.id)).unwrap(),
+      syncInventoryAndProducts,
+    );
   };
 
   const handleDeleteDraft = (bill: PurchaseBill) => {

@@ -88,7 +88,10 @@ export const InvoiceLivePreview: React.FC<InvoiceLivePreviewProps> = ({
   };
 
   const handlePrint = () => {
-    printInvoiceDocument('#printable-invoice-container');
+    printInvoiceDocument(
+      '#printable-invoice-container',
+      formData.metadata.invoiceNumber,
+    );
   };
 
   return (
