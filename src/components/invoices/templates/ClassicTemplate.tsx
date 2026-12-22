@@ -219,71 +219,71 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
       </div>
 
       {/* Line Items Table */}
-      <div className="border-x border-b border-neutral-800">
-        <table className="w-full border-collapse text-[9.5px]">
+      <div className="border-x border-b border-neutral-800 overflow-x-auto">
+        <table className="w-full border-collapse text-[9px] leading-tight">
           <thead>
             <tr className="bg-neutral-100 border-b border-neutral-800 font-bold text-neutral-900">
-              <th rowSpan={2} className="border-r border-neutral-800 px-1.5 py-1 text-center w-8">
-                Sr. No.
+              <th rowSpan={2} className="border-r border-neutral-800 px-1 py-1 text-center w-6">
+                Sr.
               </th>
-              <th rowSpan={2} className="border-r border-neutral-800 px-2 py-1 text-left">
+              <th rowSpan={2} className="border-r border-neutral-800 px-1.5 py-1 text-left min-w-[145px]">
                 Material &amp; Description
               </th>
-              <th rowSpan={2} className="border-r border-neutral-800 px-1.5 py-1 text-center w-16">
-                HSN No.
+              <th rowSpan={2} className="border-r border-neutral-800 px-1 py-1 text-center whitespace-nowrap">
+                HSN
               </th>
-              <th rowSpan={2} className="border-r border-neutral-800 px-1.5 py-1 text-right w-12">
-                Qty.
+              <th rowSpan={2} className="border-r border-neutral-800 px-1 py-1 text-right whitespace-nowrap">
+                Qty
               </th>
-              <th rowSpan={2} className="border-r border-neutral-800 px-1.5 py-1 text-center w-12">
+              <th rowSpan={2} className="border-r border-neutral-800 px-1 py-1 text-center whitespace-nowrap">
                 Unit
               </th>
-              <th rowSpan={2} className="border-r border-neutral-800 px-1.5 py-1 text-right w-16">
-                Unit Price (Rs.)
+              <th rowSpan={2} className="border-r border-neutral-800 px-1 py-1 text-right">
+                Unit Price
               </th>
-              <th rowSpan={2} className="border-r border-neutral-800 px-1.5 py-1 text-right w-16">
-                Total (Rs.)
+              <th rowSpan={2} className="border-r border-neutral-800 px-1 py-1 text-right">
+                Total
               </th>
-              <th rowSpan={2} className="border-r border-neutral-800 px-1.5 py-1 text-right w-16">
-                Discount (Rs.)
+              <th rowSpan={2} className="border-r border-neutral-800 px-1 py-1 text-right">
+                Disc.
               </th>
-              <th rowSpan={2} className="border-r border-neutral-800 px-1.5 py-1 text-right w-20">
-                Taxable Value (Rs.)
+              <th rowSpan={2} className="border-r border-neutral-800 px-1 py-1 text-right">
+                Taxable Value
               </th>
               {isInterstate ? (
-                <th colSpan={2} className="border-r border-b border-neutral-800 px-1.5 py-0.5 text-center">
+                <th colSpan={2} className="border-r border-b border-neutral-800 px-1 py-0.5 text-center">
                   IGST
                 </th>
               ) : (
                 <>
-                  <th colSpan={2} className="border-r border-b border-neutral-800 px-1.5 py-0.5 text-center">
+                  <th colSpan={2} className="border-r border-b border-neutral-800 px-1 py-0.5 text-center">
                     CGST
                   </th>
-                  <th colSpan={2} className="border-r border-b border-neutral-800 px-1.5 py-0.5 text-center">
+                  <th colSpan={2} className="border-r border-b border-neutral-800 px-1 py-0.5 text-center">
                     SGST
                   </th>
                 </>
               )}
-              <th colSpan={2} className="border-b border-neutral-800 px-1.5 py-0.5 text-center">
+              <th colSpan={2} className="border-b border-neutral-800 px-1 py-0.5 text-center">
                 TOTAL
               </th>
             </tr>
             <tr className="bg-neutral-100 border-b border-neutral-800 font-semibold text-neutral-800">
               {isInterstate ? (
                 <>
-                  <th className="border-r border-neutral-800 px-1 py-0.5 text-right w-10">Rate(%)</th>
-                  <th className="border-r border-neutral-800 px-1 py-0.5 text-right w-16">Amt.(Rs.)</th>
+                  <th className="border-r border-neutral-800 px-1 py-0.5 text-right whitespace-nowrap">Rate%</th>
+                  <th className="border-r border-neutral-800 px-1 py-0.5 text-right whitespace-nowrap">Amt.</th>
                 </>
               ) : (
                 <>
-                  <th className="border-r border-neutral-800 px-1 py-0.5 text-right w-10">Rate(%)</th>
-                  <th className="border-r border-neutral-800 px-1 py-0.5 text-right w-14">Amt.(Rs.)</th>
-                  <th className="border-r border-neutral-800 px-1 py-0.5 text-right w-10">Rate(%)</th>
-                  <th className="border-r border-neutral-800 px-1 py-0.5 text-right w-14">Amt.(Rs.)</th>
+                  <th className="border-r border-neutral-800 px-1 py-0.5 text-right whitespace-nowrap">Rate%</th>
+                  <th className="border-r border-neutral-800 px-1 py-0.5 text-right whitespace-nowrap">Amt.</th>
+                  <th className="border-r border-neutral-800 px-1 py-0.5 text-right whitespace-nowrap">Rate%</th>
+                  <th className="border-r border-neutral-800 px-1 py-0.5 text-right whitespace-nowrap">Amt.</th>
                 </>
               )}
-              <th className="border-r border-neutral-800 px-1 py-0.5 text-right w-10">Rate(%)</th>
-              <th className="px-1.5 py-0.5 text-right w-16">Amt.(Rs.)</th>
+              <th className="border-r border-neutral-800 px-1 py-0.5 text-right whitespace-nowrap">Rate%</th>
+              <th className="px-1 py-0.5 text-right whitespace-nowrap">Amt.</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-300">
@@ -294,33 +294,33 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
 
               return (
                 <tr key={item.id} className="align-top">
-                  <td className="border-r border-neutral-800 px-1.5 py-1 text-center font-mono">
+                  <td className="border-r border-neutral-800 px-1 py-1 text-center font-mono">
                     {idx + 1}
                   </td>
-                  <td className="border-r border-neutral-800 px-2 py-1 font-medium text-neutral-950">
+                  <td className="border-r border-neutral-800 px-1.5 py-1 font-medium text-neutral-950 min-w-[145px]">
                     {item.productName && item.description && item.description !== item.productName
                       ? `${item.productName} (${item.description})`
                       : item.description || item.productName || '—'}
                   </td>
-                  <td className="border-r border-neutral-800 px-1.5 py-1 text-center font-mono">
+                  <td className="border-r border-neutral-800 px-1 py-1 text-center font-mono whitespace-nowrap">
                     {item.hsn || '—'}
                   </td>
-                  <td className="border-r border-neutral-800 px-1.5 py-1 text-right font-mono">
+                  <td className="border-r border-neutral-800 px-1 py-1 text-right font-mono whitespace-nowrap">
                     {formatNum(item.quantity)}
                   </td>
-                  <td className="border-r border-neutral-800 px-1.5 py-1 text-center font-mono">
+                  <td className="border-r border-neutral-800 px-1 py-1 text-center font-mono whitespace-nowrap">
                     {item.unit || 'PCS'}
                   </td>
-                  <td className="border-r border-neutral-800 px-1.5 py-1 text-right font-mono">
+                  <td className="border-r border-neutral-800 px-1 py-1 text-right font-mono whitespace-nowrap">
                     {formatNum(item.rate)}
                   </td>
-                  <td className="border-r border-neutral-800 px-1.5 py-1 text-right font-mono">
+                  <td className="border-r border-neutral-800 px-1 py-1 text-right font-mono whitespace-nowrap">
                     {formatNum(gross)}
                   </td>
-                  <td className="border-r border-neutral-800 px-1.5 py-1 text-right font-mono">
+                  <td className="border-r border-neutral-800 px-1 py-1 text-right font-mono whitespace-nowrap">
                     {formatNum(discAmt)}
                   </td>
-                  <td className="border-r border-neutral-800 px-1.5 py-1 text-right font-mono">
+                  <td className="border-r border-neutral-800 px-1 py-1 text-right font-mono whitespace-nowrap">
                     {formatNum(item.amount)}
                   </td>
                   {isInterstate ? (
