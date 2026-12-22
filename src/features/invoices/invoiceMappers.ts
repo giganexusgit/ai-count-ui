@@ -56,7 +56,6 @@ const resolveIsInterState = (
 
 // Map an API invoice onto the legacy UI Invoice shape used by the context
 // consumers (SalesView, dashboards, GST/report views, global search).
-<<<<<<< Updated upstream
 const toUiInvoice = (
   inv: ApiInvoice,
   orgContext?: { gstin?: string; stateCode?: string; state?: string },
@@ -76,6 +75,7 @@ const toUiInvoice = (
     items: (inv.items ?? []).map((item) => toUiInvoiceItem(item, isInterState)),
     subtotal: Number(inv.grossSubtotal),
     discount: Number(inv.discountTotal),
+    additionalDiscount: Number(inv.additionalDiscount) || 0,
     taxableAmount: Number(inv.taxableAmount),
     cgst: isInterState ? 0 : halfTax,
     sgst: isInterState ? 0 : Math.round((taxTotal - halfTax) * 100) / 100,
@@ -90,34 +90,6 @@ const toUiInvoice = (
     templateId: 'classic',
   };
 };
-=======
-const toUiInvoice = (inv: ApiInvoice): UiInvoice => ({
-  id: inv.id,
-  orgId: inv.organizationId,
-  invoiceNumber: inv.invoiceNumber,
-  customerId: inv.customerId,
-  customerName: inv.customerNameSnapshot,
-  customerGstin: inv.customerGstinSnapshot ?? '',
-  date: inv.invoiceDate,
-  dueDate: inv.dueDate ?? '',
-  items: (inv.items ?? []).map(toUiInvoiceItem),
-  subtotal: Number(inv.grossSubtotal),
-  discount: Number(inv.discountTotal),
-  additionalDiscount: Number(inv.additionalDiscount) || 0,
-  taxableAmount: Number(inv.taxableAmount),
-  cgst: 0,
-  sgst: 0,
-  igst: Number(inv.taxTotal),
-  totalAmount: Number(inv.grandTotal),
-  amountPaid: 0,
-  status: toUiStatus(inv.status),
-  apiStatus: inv.status,
-  notes: inv.notes,
-  termsAndConditions: inv.terms,
-  isInterState: true,
-  templateId: 'classic',
-});
->>>>>>> Stashed changes
 
 export const toUiStatus = (status: ApiInvoice['status']): UiInvoice['status'] => {
   switch (status) {
