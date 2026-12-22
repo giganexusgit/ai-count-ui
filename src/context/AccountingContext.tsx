@@ -482,7 +482,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     return toUiOrganization(result);
   };
 
-  const updateOrganization = (orgIdOrData: string | Partial<Organization>, data?: Partial<Organization>) => {
+  const updateOrganization = async (orgIdOrData: string | Partial<Organization>, data?: Partial<Organization>) => {
     const payload = typeof orgIdOrData === 'string' ? (data || {}) : orgIdOrData;
 
     const requestPayload: UpdateOrganizationRequest = {
@@ -514,16 +514,13 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       ...(typeof payload.ifscCode === 'string' ? { ifsc_code: payload.ifscCode.trim() } : {}),
       ...(typeof payload.branch === 'string' ? { branch: payload.branch.trim() } : {}),
       ...(typeof payload.upiId === 'string' ? { upi_id: payload.upiId.trim() } : {}),
-      ...(typeof payload.email === 'string' && payload.email.trim() ? { email: payload.email.trim() } : {}),
-      ...(typeof payload.phone === 'string' && payload.phone.trim() ? { phone: payload.phone.trim() } : {}),
+      ...(typeof payload.email === 'string' ? { email: payload.email.trim() } : {}),
+      ...(typeof payload.phone === 'string' ? { phone: payload.phone.trim() } : {}),
     };
 
     if (Object.keys(requestPayload).length > 0) {
-      void dispatch(updateCurrentOrganizationThunk(requestPayload))
-        .then(() =>
-          addAuditEntry('Updated Business Profile', 'Settings', 'Updated profile settings for organization'),
-        )
-        .catch(() => undefined);
+      await dispatch(updateCurrentOrganizationThunk(requestPayload)).unwrap();
+      addAuditEntry('Updated Business Profile', 'Settings', 'Updated profile settings for organization');
     }
   };
 

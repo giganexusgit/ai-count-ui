@@ -29,6 +29,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
   const [city, setCity] = useState(currentOrg?.city || '');
   const [state, setState] = useState(currentOrg?.state || '');
   const [pincode, setPincode] = useState(currentOrg?.pincode || '');
+  const [phone, setPhone] = useState(currentOrg?.phone || '');
+  const [email, setEmail] = useState(currentOrg?.email || '');
   const [brandManagementEnabled, setBrandManagementEnabled] = useState(
     Boolean(currentOrg?.brandManagementEnabled),
   );
@@ -62,6 +64,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
       setCity(currentOrg.city || '');
       setState(currentOrg.state || '');
       setPincode(currentOrg.pincode || '');
+      setPhone(currentOrg.phone || '');
+      setEmail(currentOrg.email || '');
       setBrandManagementEnabled(Boolean(currentOrg.brandManagementEnabled));
       setAllowNegativeStock(Boolean(currentOrg.allowNegativeStock));
       setBankName(currentOrg.bankName || '');
@@ -74,13 +78,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
 
   // Sample standard Chart of Accounts
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (currentOrg && !isSubmittingProfile) {
       setIsSubmittingProfile(true);
       setProfileError(null);
       try {
-        updateOrganization(currentOrg.id, {
+        await updateOrganization(currentOrg.id, {
           name,
           tradeName,
           gstin,
@@ -89,6 +93,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
           city,
           state,
           pincode,
+          phone,
+          email,
           brandManagementEnabled,
           allowNegativeStock,
           bankName,
@@ -99,8 +105,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
         });
         setSavedSuccess(true);
         setTimeout(() => setSavedSuccess(false), 2500);
-      } catch {
-        setProfileError('Unable to update the organization profile. Please try again.');
+      } catch (err: any) {
+        setProfileError(err?.message || 'Unable to update the organization profile. Please try again.');
       } finally {
         setIsSubmittingProfile(false);
       }
@@ -285,6 +291,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
                   value={pincode}
                   onChange={(e) => setPincode(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono focus:outline-none focus:border-slate-900"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  Contact Number (Displayed on Invoices)
+                </label>
+                <input
+                  type="text"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="e.g. 8692936320"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono focus:outline-none focus:border-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  Email ID (Displayed on Invoices)
+                </label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="e.g. mdhajrat079@gmail.com"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
                 />
               </div>
             </div>
