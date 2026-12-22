@@ -100,8 +100,8 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
   // Invoices live in the backend via the invoices Redux slice (GET /invoices).
   // Map them onto the legacy UI shape for the table/printer consumers.
   const invoices = useMemo<Invoice[]>(
-    () => invoicesState.items.map(toUiInvoice),
-    [invoicesState.items],
+    () => invoicesState.items.map((inv) => toUiInvoice(inv, currentOrg ?? undefined)),
+    [invoicesState.items, currentOrg],
   );
 
   // Load the invoice list when the view mounts.
@@ -260,6 +260,22 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
   });
   const buildInvoiceFormData = (inv: Invoice): InvoiceFormData => {
     const cust = customers.find((c) => c.id === inv.customerId);
+    const orgStateCode =
+      (currentOrg?.gstin || '').trim().slice(0, 2) ||
+      (currentOrg?.stateCode || '').trim();
+    const custStateCode = (inv.customerGstin || cust?.gstin || '').trim().slice(0, 2);
+    const normalizeState = (s?: string) =>
+      (s || '').replace(/\(\d+\)/g, '').trim().toLowerCase();
+    const isInterstate =
+      /^\d{2}$/.test(orgStateCode) && /^\d{2}$/.test(custStateCode)
+        ? orgStateCode !== custStateCode
+        : Boolean(
+            currentOrg?.state &&
+              (cust?.state || inv.placeOfSupply) &&
+              normalizeState(currentOrg.state) !==
+                normalizeState(cust?.state || inv.placeOfSupply),
+          );
+
     const invoiceItems = inv.items.map((item: any, idx: number) => {
       const qty = Number(item.quantity) || 1;
       const rate = Number(item.unitPrice || item.rate) || 0;
@@ -277,9 +293,9 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
         discountPct: Number(item.discountPct) || 0,
         gstRate,
         amount: taxable,
-        cgst: inv.isInterState ? 0 : taxAmt / 2,
-        sgst: inv.isInterState ? 0 : taxAmt / 2,
-        igst: inv.isInterState ? taxAmt : 0,
+        cgst: isInterstate ? 0 : taxAmt / 2,
+        sgst: isInterstate ? 0 : taxAmt / 2,
+        igst: isInterstate ? taxAmt : 0,
         total: taxable + taxAmt,
       };
     });
@@ -325,7 +341,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
         poNumber: 'PO-' + (inv.invoiceNumber.replace(/\D/g, '') || '901'),
         paymentTerms: inv.paymentTerms || 'Net 30 Days',
         reverseCharge: !!inv.reverseCharge,
-        isInterstate: !!inv.isInterState,
+        isInterstate,
       },
       items: invoiceItems,
       additionalDiscount: 0,
@@ -347,7 +363,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
     }
     try {
       const fullApiInv = await dispatch(fetchInvoiceById(inv.id)).unwrap();
-      const fullInv = toUiInvoice(fullApiInv);
+      const fullInv = toUiInvoice(fullApiInv, currentOrg ?? undefined);
       setEditingDraftData({ id: fullInv.id, formData: buildInvoiceFormData(fullInv) });
     } catch (err) {
       setActionError(getApiErrorMessage(err, 'Failed to load invoice items for editing.'));

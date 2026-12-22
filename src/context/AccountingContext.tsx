@@ -319,8 +319,8 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   }, [activeOrganizationId, dispatch]);
 
   const invoices = useMemo<Invoice[]>(
-    () => invoicesState.items.map(toUiInvoice),
-    [invoicesState.items],
+    () => invoicesState.items.map((inv) => toUiInvoice(inv, currentOrg ?? undefined)),
+    [invoicesState.items, currentOrg],
   );
 
   // Expenses come from the backend via the expenses Redux slice
