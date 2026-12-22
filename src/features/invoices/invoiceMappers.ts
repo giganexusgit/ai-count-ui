@@ -13,10 +13,18 @@ const toUiInvoiceItem = (item: ApiInvoiceItem): UiInvoiceItem => {
   const taxable = Number(item.lineTotal) - Number(item.taxAmount);
   return {
     id: item.id,
+    productId: item.productId,
+    productName: item.product?.name || item.description,
+    productCodeSnapshot: item.productCodeSnapshot ?? undefined,
+    materialCodeSnapshot: item.materialCodeSnapshot ?? undefined,
+    tyreSizeSnapshot: item.tyreSizeSnapshot ?? undefined,
+    patternSnapshot: item.patternSnapshot ?? undefined,
+    brandSnapshot: item.brandSnapshot ?? undefined,
+    priceSource: item.priceSource ?? undefined,
     description: item.description,
     hsn: item.hsn ?? '',
     quantity: Number(item.quantity),
-    unit: 'NOS',
+    unit: item.unit || 'NOS',
     rate: Number(item.unitPrice),
     discountPct:
       Number(item.unitPrice) > 0

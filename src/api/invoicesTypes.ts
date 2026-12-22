@@ -8,8 +8,20 @@ export interface InvoiceItem {
   organizationId: string;
   invoiceId: string;
   productId?: string;
+  product?: {
+    id: string;
+    name: string;
+    sku?: string;
+  };
   description: string;
   hsn?: string;
+  unit?: string;
+  productCodeSnapshot?: string | null;
+  materialCodeSnapshot?: string | null;
+  tyreSizeSnapshot?: string | null;
+  patternSnapshot?: string | null;
+  brandSnapshot?: string | null;
+  priceSource?: string | null;
   quantity: number;
   unitPrice: number;
   discount: number;
