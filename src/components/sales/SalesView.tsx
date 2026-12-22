@@ -293,7 +293,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
         brandSnapshot: item.brandSnapshot,
         priceSource: item.priceSource,
         description: item.description || 'Line Item',
-        hsn: item.hsnSac || item.hsn || '',
+        hsn: item.hsnSac || item.hsn || '40111010',
         quantity: qty,
         unit: item.unit || 'NOS',
         rate,
@@ -351,7 +351,8 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
         isInterstate,
       },
       items: invoiceItems,
-      additionalDiscount: 0,
+      additionalDiscount: Number(inv.additionalDiscount) || 0,
+      additionalDiscountType: 'AMOUNT',
       shippingCharges: 0,
       notes: inv.notes || 'Thank you for your business.',
       termsAndConditions:

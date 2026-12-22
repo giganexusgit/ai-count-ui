@@ -476,6 +476,7 @@ const ProductSearchSelect: React.FC<ProductSearchSelectProps> = React.memo(
                         p.productSeries,
                         p.batteryCapacity,
                         p.warrantySummary ? `Warr: ${p.warrantySummary}` : '',
+                        `HSN: ${p.hsn || '40111010'}`,
                         code ? `Code: ${code}` : '',
                       ]
                     : [
@@ -484,6 +485,7 @@ const ProductSearchSelect: React.FC<ProductSearchSelectProps> = React.memo(
                         p.fitmentPosition,
                         p.liSi,
                         p.tyreType,
+                        `HSN: ${p.hsn || '40111010'}`,
                         code ? `Code: ${code}` : '',
                       ];
                   return (
@@ -803,7 +805,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
                 : Number(product.salePrice ?? product.rcp ?? product.retailerPrice ?? product.rate ?? 0);
 
     const gstRate = Number(product.gstRate || product.taxRate?.rate || 0);
-    const resolvedHsn = product.hsn || product.taxRate?.hsnCode || '';
+    const resolvedHsn = product.hsn || product.taxRate?.hsnCode || '40111010';
     const includesGst = Boolean(product.priceIncludesGst);
     const exclusiveRate =
       includesGst && gstRate > 0
@@ -871,7 +873,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
           const nextProductId = activated?.id || it.productId;
           const nextGst = Number(info?.applicableGstRate ?? activated?.gstRate ?? it.gstRate ?? 0);
           const nextHsn =
-            info?.hsn || info?.taxConfig?.hsnCode || activated?.hsn || it.hsn || '';
+            info?.hsn || info?.taxConfig?.hsnCode || activated?.hsn || it.hsn || '40111010';
           const nextRate = Number(info?.exclusiveRate ?? it.rate ?? 0);
           return recomputeLine({
             ...it,
@@ -892,7 +894,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
     const newItem: InvoiceItemForm = {
       id: Date.now().toString(),
       description: '',
-      hsn: '',
+      hsn: '40111010',
       quantity: 1,
       unit: 'Pieces',
       rate: 0,
@@ -1337,9 +1339,74 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
           </div>
           {calculations.itemDiscounts > 0 && (
             <div className="flex justify-between text-neutral-600">
-              <span>Total Discount</span>
+              <span>Item Discounts</span>
               <span className="font-mono text-emerald-700">
                 -{formatINR(calculations.itemDiscounts)}
+              </span>
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-2 text-neutral-600 pt-1">
+            <span className="shrink-0">Bill Discount (Optional)</span>
+            <div className="flex items-center gap-1.5">
+              <div className="inline-flex border border-neutral-300 rounded-xs overflow-hidden font-mono text-[10px]">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChange({
+                      ...formData,
+                      additionalDiscountType: 'AMOUNT',
+                    })
+                  }
+                  className={`px-2 py-1 transition-colors ${
+                    (formData.additionalDiscountType ?? 'AMOUNT') === 'AMOUNT'
+                      ? 'bg-neutral-900 text-white font-semibold'
+                      : 'bg-white text-neutral-600 hover:bg-neutral-100'
+                  }`}
+                >
+                  ₹
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChange({
+                      ...formData,
+                      additionalDiscountType: 'PERCENT',
+                    })
+                  }
+                  className={`px-2 py-1 transition-colors ${
+                    formData.additionalDiscountType === 'PERCENT'
+                      ? 'bg-neutral-900 text-white font-semibold'
+                      : 'bg-white text-neutral-600 hover:bg-neutral-100'
+                  }`}
+                >
+                  %
+                </button>
+              </div>
+              <input
+                type="number"
+                min="0"
+                max={formData.additionalDiscountType === 'PERCENT' ? 100 : undefined}
+                step="any"
+                placeholder="0"
+                value={formData.additionalDiscount === 0 ? '' : formData.additionalDiscount}
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => {
+                  const val = Math.max(0, Number(e.target.value) || 0);
+                  onChange({
+                    ...formData,
+                    additionalDiscount:
+                      formData.additionalDiscountType === 'PERCENT' ? Math.min(100, val) : val,
+                  });
+                }}
+                className="w-24 px-2 py-1 border border-neutral-300 rounded-xs font-mono text-right text-neutral-900 focus:outline-none focus:border-neutral-900"
+              />
+            </div>
+          </div>
+          {calculations.additionalDiscount > 0 && (
+            <div className="flex justify-between text-neutral-600">
+              <span>Bill Discount Applied</span>
+              <span className="font-mono text-emerald-700">
+                -{formatINR(calculations.additionalDiscount)}
               </span>
             </div>
           )}

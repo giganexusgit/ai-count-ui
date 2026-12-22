@@ -12,6 +12,7 @@ export interface InvoiceItem {
     id: string;
     name: string;
     sku?: string;
+    hsn?: string | null;
   };
   description: string;
   hsn?: string;
@@ -45,6 +46,7 @@ export interface Invoice {
   customerAddressSnapshot?: unknown;
   grossSubtotal: number;
   discountTotal: number;
+  additionalDiscount?: number;
   taxableAmount: number;
   taxTotal: number;
   grandTotal: number;
@@ -84,6 +86,7 @@ export interface CreateInvoiceDto {
   dueDate?: string;
   notes?: string;
   terms?: string;
+  additionalDiscount?: number;
   items: CreateInvoiceItemDto[];
 }
 

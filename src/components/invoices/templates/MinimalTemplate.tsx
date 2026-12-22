@@ -158,6 +158,12 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, calculations })
               <span>Taxable Value</span>
               <span>{formatINR(calculations.taxableAmount)}</span>
             </div>
+            {calculations.additionalDiscount > 0 && (
+              <div className="flex justify-between text-emerald-700 text-[11px]">
+                <span>Bill Discount</span>
+                <span>- {formatINR(calculations.additionalDiscount)}</span>
+              </div>
+            )}
             {!isInterstate ? (
               <>
                 <div className="flex justify-between text-neutral-500 text-[11px]">

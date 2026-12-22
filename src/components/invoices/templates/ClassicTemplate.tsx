@@ -423,6 +423,17 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
           </div>
           <div className="col-span-7 px-2 py-1">{invoiceWords}</div>
         </div>
+        {calculations.additionalDiscount > 0 && (
+          <div className="grid grid-cols-12 border-b border-neutral-300 text-emerald-800">
+            <div className="col-span-3 border-r border-neutral-800 px-2 py-1">
+              Bill Discount
+            </div>
+            <div className="col-span-2 border-r border-neutral-800 px-2 py-1 text-right font-mono">
+              -{formatNum(calculations.additionalDiscount)}
+            </div>
+            <div className="col-span-7 px-2 py-1">Optional bill-level discount applied</div>
+          </div>
+        )}
         <div className="grid grid-cols-12 border-b border-neutral-300">
           <div className="col-span-3 border-r border-neutral-800 px-2 py-1">
             Rounded off

@@ -97,6 +97,7 @@ export interface InvoiceFormData {
   metadata: InvoiceMetadataDetails;
   items: InvoiceItemForm[];
   additionalDiscount: number;
+  additionalDiscountType?: 'AMOUNT' | 'PERCENT';
   shippingCharges: number;
   notes: string;
   termsAndConditions: string;

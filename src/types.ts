@@ -87,6 +87,7 @@ export interface Invoice {
   items: InvoiceItem[];
   subtotal: number;
   discount: number;
+  additionalDiscount?: number;
   taxableAmount: number;
   cgst: number;
   sgst: number;
