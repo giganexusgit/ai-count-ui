@@ -409,11 +409,11 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
         initialFormData={editingDraftData.formData}
         onBackToSales={() => {
           setEditingDraftData(null);
-          void dispatch(fetchInvoices());
+          void dispatch(fetchInvoices({ force: true }));
         }}
         onInvoiceCreated={() => {
           setEditingDraftData(null);
-          void dispatch(fetchInvoices());
+          void dispatch(fetchInvoices({ force: true }));
         }}
       />
     );
