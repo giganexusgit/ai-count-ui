@@ -298,7 +298,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [dueDate, setDueDate] = useState('');
   const [taxableAmount, setTaxableAmount] = useState('');
-  const [billDiscountPct, setBillDiscountPct] = useState('0');
+  const [billDiscountAmt, setBillDiscountAmt] = useState('0');
   const [gstRate, setGstRate] = useState('18');
   const [itcEligible, setItcEligible] = useState(true);
 
@@ -487,7 +487,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
     setDate(new Date().toISOString().slice(0, 10));
     setDueDate('');
     setTaxableAmount('');
-    setBillDiscountPct('0');
+    setBillDiscountAmt('0');
     setGstRate('18');
     setItcEligible(true);
     setSelectedCatalogProduct(null);
@@ -515,11 +515,10 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
       const unitPrice = Number(firstItem.unitPrice) || 0;
       const gross = Math.round(qty * unitPrice * 100) / 100;
       const disc = Number(firstItem.discount) || 0;
-      const discPct = gross > 0 ? Math.round((disc / gross) * 10000) / 100 : 0;
 
       setBillQuantity(String(qty));
       setTaxableAmount(String(gross || Number(bill.grossSubtotal) || Number(bill.taxableAmount) || ''));
-      setBillDiscountPct(String(discPct));
+      setBillDiscountAmt(String(Math.round(disc * 100) / 100));
       setGstRate(String(Number(firstItem.taxRate) || 18));
       setSelectedProductHsn(firstItem.hsn || '40111010');
       setUnitExclusiveRate(unitPrice || null);
@@ -530,7 +529,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
     } else {
       setBillQuantity('1');
       setTaxableAmount(String(Number(bill.grossSubtotal) || Number(bill.taxableAmount) || ''));
-      setBillDiscountPct('0');
+      setBillDiscountAmt('0');
       setGstRate('18');
       setSelectedProductHsn('40111010');
       setUnitExclusiveRate(null);
@@ -571,12 +570,11 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
       setBillError('Enter a taxable material cost greater than zero.');
       return;
     }
-    const discountPct = Math.max(0, parseFloat(billDiscountPct) || 0);
-    if (discountPct >= 100) {
-      setBillError('Discount percentage must be less than 100%.');
+    const discountAmt = Math.max(0, Math.round((parseFloat(billDiscountAmt) || 0) * 100) / 100);
+    if (discountAmt >= taxable) {
+      setBillError('Discount amount must be less than the material cost.');
       return;
     }
-    const discountAmt = Math.round(taxable * (discountPct / 100) * 100) / 100;
     const rate = parseFloat(gstRate) || 0;
     const qty = Math.max(0.0001, parseFloat(billQuantity) || 1);
     const computedUnitPrice = Math.round((taxable / qty) * 100) / 100;
@@ -618,7 +616,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
       setEditingBillId(null);
       setBillNumber('');
       setTaxableAmount('');
-      setBillDiscountPct('0');
+      setBillDiscountAmt('0');
       setSelectedCatalogProduct(null);
       setTyreSizeSearch('');
       setBillQuantity('1');
@@ -1670,15 +1668,14 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
 
                 <div>
                   <label className="block font-medium text-slate-700 mb-1">
-                    Discount (%)
+                    Discount (INR ₹)
                   </label>
                   <input
                     type="number"
                     min="0"
-                    max="99.99"
                     step="any"
-                    value={billDiscountPct}
-                    onChange={(e) => setBillDiscountPct(e.target.value)}
+                    value={billDiscountAmt}
+                    onChange={(e) => setBillDiscountAmt(e.target.value)}
                     placeholder="0"
                     className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono focus:outline-none focus:border-slate-900"
                   />
@@ -1704,8 +1701,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
 
               {(() => {
                 const gross = parseFloat(taxableAmount) || 0;
-                const discPct = Math.max(0, Math.min(100, parseFloat(billDiscountPct) || 0));
-                const discAmt = Math.round(gross * (discPct / 100) * 100) / 100;
+                const discAmt = Math.max(0, Math.min(gross, Math.round((parseFloat(billDiscountAmt) || 0) * 100) / 100));
                 const netTaxable = Math.max(0, Math.round((gross - discAmt) * 100) / 100);
                 const gstAmt = Math.round(netTaxable * ((parseFloat(gstRate) || 0) / 100) * 100) / 100;
                 const total = Math.round((netTaxable + gstAmt) * 100) / 100;
@@ -1713,7 +1709,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                 return (
                   <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xs text-[11px] font-mono text-slate-700">
                     {discAmt > 0 && (
-                      <span>Disc ({discPct}%): <strong className="text-red-700">-{formatINR(discAmt)}</strong></span>
+                      <span>Discount: <strong className="text-red-700">-{formatINR(discAmt)}</strong></span>
                     )}
                     <span>Net Taxable: <strong>{formatINR(netTaxable)}</strong></span>
                     <span>GST ({gstRate}%): <strong>{formatINR(gstAmt)}</strong></span>
