@@ -298,34 +298,34 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
         </div>
 
         {/* Line Items Table (Tally Style) */}
-        <div className="border-t border-neutral-800 overflow-x-auto">
-          <table className="w-full border-collapse text-[10px]">
+        <div className="border-t border-neutral-800">
+          <table className="w-full border-collapse text-[9.5px]">
             <thead>
               <tr className="border-b border-neutral-800 text-neutral-900">
-                <th className="border-r border-neutral-800 px-1.5 py-1 text-center font-normal w-8">
+                <th className="border-r border-neutral-800 px-1 py-1 text-center font-normal w-7">
                   Sl
                   <br />
                   No.
                 </th>
-                <th className="border-r border-neutral-800 px-2 py-1 text-center font-normal">
+                <th className="border-r border-neutral-800 px-1.5 py-1 text-center font-normal">
                   Description of Goods
                 </th>
-                <th className="border-r border-neutral-800 px-1.5 py-1 text-center font-normal whitespace-nowrap w-16">
+                <th className="border-r border-neutral-800 px-1 py-1 text-center font-normal w-14">
                   HSN/SAC
                 </th>
-                <th className="border-r border-neutral-800 px-1.5 py-1 text-center font-normal whitespace-nowrap w-20">
+                <th className="border-r border-neutral-800 px-1 py-1 text-center font-normal w-16">
                   Quantity
                 </th>
-                <th className="border-r border-neutral-800 px-1.5 py-1 text-center font-normal whitespace-nowrap w-20">
+                <th className="border-r border-neutral-800 px-1 py-1 text-center font-normal w-16">
                   Rate
                 </th>
-                <th className="border-r border-neutral-800 px-1.5 py-1 text-center font-normal whitespace-nowrap w-10">
+                <th className="border-r border-neutral-800 px-1 py-1 text-center font-normal w-11">
                   per
                 </th>
-                <th className="border-r border-neutral-800 px-1.5 py-1 text-center font-normal whitespace-nowrap w-16">
+                <th className="border-r border-neutral-800 px-1 py-1 text-center font-normal w-14">
                   Disc.
                 </th>
-                <th className="px-2 py-1 text-center font-normal whitespace-nowrap w-24">
+                <th className="px-1.5 py-1 text-center font-normal w-20">
                   Amount
                 </th>
               </tr>
@@ -340,30 +340,30 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
 
                 return (
                   <tr key={item.id} className="align-top">
-                    <td className="border-r border-neutral-800 px-1.5 pt-1.5 pb-1 text-center">
+                    <td className="border-r border-neutral-800 px-1 pt-1.5 pb-1 text-center">
                       {idx + 1}
                     </td>
-                    <td className="border-r border-neutral-800 px-2 pt-1.5 pb-1 font-bold text-neutral-950">
+                    <td className="border-r border-neutral-800 px-1.5 pt-1.5 pb-1 font-bold text-neutral-950">
                       {displayDesc}
                     </td>
-                    <td className="border-r border-neutral-800 px-1.5 pt-1.5 pb-1 text-center">
+                    <td className="border-r border-neutral-800 px-1 pt-1.5 pb-1 text-center">
                       {item.hsn || '—'}
                     </td>
-                    <td className="border-r border-neutral-800 px-1.5 pt-1.5 pb-1 text-right font-bold whitespace-nowrap">
+                    <td className="border-r border-neutral-800 px-1 pt-1.5 pb-1 text-right font-bold">
                       {formatNum(item.quantity)} {unitLabel}
                     </td>
-                    <td className="border-r border-neutral-800 px-1.5 pt-1.5 pb-1 text-right whitespace-nowrap">
+                    <td className="border-r border-neutral-800 px-1 pt-1.5 pb-1 text-right">
                       {formatNum(item.rate)}
                     </td>
-                    <td className="border-r border-neutral-800 px-1.5 pt-1.5 pb-1 text-center whitespace-nowrap">
+                    <td className="border-r border-neutral-800 px-1 pt-1.5 pb-1 text-center">
                       {unitLabel}
                     </td>
-                    <td className="border-r border-neutral-800 px-1.5 pt-1.5 pb-1 text-right whitespace-nowrap">
+                    <td className="border-r border-neutral-800 px-1 pt-1.5 pb-1 text-right">
                       {(Number(item.discountPct) || 0) > 0
                         ? `${formatNum(((Number(item.quantity) || 0) * (Number(item.rate) || 0) * (Number(item.discountPct) || 0)) / 100)} (${Number(item.discountPct)}%)`
                         : '0.00'}
                     </td>
-                    <td className="px-2 pt-1.5 pb-1 text-right font-bold whitespace-nowrap">
+                    <td className="px-1.5 pt-1.5 pb-1 text-right font-bold">
                       {formatNum(item.amount)}
                     </td>
                   </tr>
@@ -498,8 +498,8 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
         </div>
 
         {/* HSN/SAC Tax Summary Table */}
-        <div className="border-t border-neutral-800 overflow-x-auto">
-          <table className="w-full border-collapse text-[9.5px]">
+        <div className="border-t border-neutral-800">
+          <table className="w-full border-collapse text-[9px]">
             <thead>
               <tr className="border-b border-neutral-800">
                 <th rowSpan={2} className="border-r border-neutral-800 px-2 py-1 text-center font-normal">
