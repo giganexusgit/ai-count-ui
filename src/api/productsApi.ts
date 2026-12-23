@@ -41,9 +41,9 @@ export const productsApi = {
     } while (all.length < total);
     return { data: all, total, page: 1, limit: all.length || limit };
   },
-  async search(q: string, limit = 50): Promise<ProductListResponse> {
+  async search(q: string, limit = 50, brandName?: string): Promise<ProductListResponse> {
     const response = await apiClient.get('/products/search', {
-      params: { q, limit },
+      params: { q, limit, ...(brandName ? { brandName } : {}) },
     });
     return unwrapApiResponse<ProductListResponse>(response.data);
   },

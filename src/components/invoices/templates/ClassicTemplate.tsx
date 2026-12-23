@@ -53,38 +53,25 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
         </div>
       </div>
 
-      {/* Supplier Bar */}
+      {/* Supplier Header Bar */}
       <div className="border border-neutral-800 text-[10px]">
-        <div className="px-2.5 py-1.5 border-b border-neutral-800 bg-neutral-50">
-          <span className="font-bold uppercase text-neutral-950">
+        <div className="px-3 py-2 bg-neutral-100 flex items-center justify-between gap-4">
+          <span className="text-xs font-bold uppercase tracking-wide text-neutral-950">
             {business.name || 'ORGANIZATION NAME'}
           </span>
-          {(business.address || business.city || business.state || business.pincode) && (
-            <span className="text-neutral-800">
-              {' '}
-              —{' '}
-              {[business.address, business.city, business.state, business.pincode]
-                .filter(Boolean)
-                .join(', ')}
+          <div className="flex items-center gap-4 font-mono text-[9.5px] text-neutral-800">
+            <span>
+              <strong className="font-sans text-neutral-600">GSTIN:</strong>{' '}
+              {business.gstin || '—'}
             </span>
-          )}
-        </div>
-        <div className="grid grid-cols-4 divide-x divide-neutral-800">
-          <div className="px-2.5 py-1">
-            <span className="font-semibold">GSTIN No.: </span>
-            <span className="font-mono">{business.gstin || '—'}</span>
-          </div>
-          <div className="px-2.5 py-1">
-            <span className="font-semibold">PAN No.: </span>
-            <span className="font-mono">{business.pan || '—'}</span>
-          </div>
-          <div className="px-2.5 py-1">
-            <span className="font-semibold">CIN No.: </span>
-            <span className="font-mono">{business.cin || '—'}</span>
-          </div>
-          <div className="px-2.5 py-1">
-            <span className="font-semibold">State Code: </span>
-            <span className="font-mono uppercase">{business.state || '—'}</span>
+            <span>
+              <strong className="font-sans text-neutral-600">PAN:</strong>{' '}
+              {business.pan || '—'}
+            </span>
+            <span className="uppercase">
+              <strong className="font-sans text-neutral-600 normal-case">State:</strong>{' '}
+              {business.state || '—'}
+            </span>
           </div>
         </div>
       </div>
@@ -92,108 +79,114 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
       {/* Order / Dispatch & Invoice Metadata Grid */}
       <div className="border-x border-b border-neutral-800 grid grid-cols-2 divide-x divide-neutral-800 text-[10px]">
         <div className="px-2.5 py-1.5 space-y-0.5">
-          <div className="grid grid-cols-12">
+          <div className="grid grid-cols-12 gap-1">
             <span className="col-span-5 text-neutral-700">PO/SO Number</span>
-            <span className="col-span-7 font-mono">: {metadata.poNumber || '—'}</span>
+            <span className="col-span-7 font-mono">{metadata.poNumber || '—'}</span>
           </div>
-          <div className="grid grid-cols-12">
+          <div className="grid grid-cols-12 gap-1">
             <span className="col-span-5 text-neutral-700">DO Number</span>
-            <span className="col-span-7 font-mono">: {metadata.doNumber || '—'}</span>
+            <span className="col-span-7 font-mono">{metadata.doNumber || '—'}</span>
           </div>
-          <div className="grid grid-cols-12">
+          <div className="grid grid-cols-12 gap-1">
             <span className="col-span-5 text-neutral-700">Transporter Name</span>
-            <span className="col-span-7">: {metadata.transporterName || '—'}</span>
+            <span className="col-span-7">{metadata.transporterName || '—'}</span>
           </div>
-          <div className="grid grid-cols-12">
+          <div className="grid grid-cols-12 gap-1">
             <span className="col-span-5 text-neutral-700">Vehicle Number</span>
-            <span className="col-span-7 font-mono">: {metadata.vehicleNumber || '—'}</span>
+            <span className="col-span-7 font-mono">{metadata.vehicleNumber || '—'}</span>
           </div>
-          <div className="grid grid-cols-12">
+          <div className="grid grid-cols-12 gap-1">
             <span className="col-span-5 text-neutral-700">Payment Terms</span>
-            <span className="col-span-7">: {metadata.paymentTerms || 'Net 30 Days'}</span>
+            <span className="col-span-7">{metadata.paymentTerms || 'Net 30 Days'}</span>
           </div>
         </div>
 
         <div className="px-2.5 py-1.5 space-y-0.5">
-          <div className="grid grid-cols-12">
+          <div className="grid grid-cols-12 gap-1">
             <span className="col-span-5 text-neutral-700">Invoice Number</span>
             <span className="col-span-7 font-mono font-bold">
-              : {metadata.invoiceNumber || 'DRAFT'}
+              {metadata.invoiceNumber || 'DRAFT'}
             </span>
           </div>
-          <div className="grid grid-cols-12">
+          <div className="grid grid-cols-12 gap-1">
             <span className="col-span-5 text-neutral-700">Invoice Date</span>
-            <span className="col-span-7 font-mono">: {formatDate(metadata.invoiceDate)}</span>
+            <span className="col-span-7 font-mono">{formatDate(metadata.invoiceDate)}</span>
           </div>
-          <div className="grid grid-cols-12">
+          <div className="grid grid-cols-12 gap-1">
             <span className="col-span-5 text-neutral-700">Due Date</span>
-            <span className="col-span-7 font-mono">: {formatDate(metadata.dueDate)}</span>
+            <span className="col-span-7 font-mono">{formatDate(metadata.dueDate)}</span>
           </div>
-          <div className="grid grid-cols-12">
+          <div className="grid grid-cols-12 gap-1">
             <span className="col-span-5 text-neutral-700">LR / RR / GC No.</span>
-            <span className="col-span-7 font-mono">: {metadata.lrNumber || '—'}</span>
+            <span className="col-span-7 font-mono">{metadata.lrNumber || '—'}</span>
           </div>
-          <div className="grid grid-cols-12">
+          <div className="grid grid-cols-12 gap-1">
             <span className="col-span-5 text-neutral-700">E-Way Bill No. / Date</span>
             <span className="col-span-7 font-mono">
-              : {metadata.ewayBillNo || '—'}
+              {metadata.ewayBillNo || '—'}
               {metadata.ewayBillDate ? ` (${formatDate(metadata.ewayBillDate)})` : ''}
             </span>
           </div>
         </div>
       </div>
 
-      {/* Receiver (Billed To) & Receiver (Place of Supply) */}
+      {/* Supplier (Billed From) & Receiver (Billed To) */}
       <div className="border-x border-b border-neutral-800 grid grid-cols-2 divide-x divide-neutral-800 text-[10px]">
-        <div className="px-2.5 py-1.5 space-y-0.5">
+        <div className="px-2.5 py-1.5 space-y-1">
           <div className="font-bold text-neutral-950 mb-0.5">
-            Details of Receiver (Billed to)
+            Details of Supplier (Billed From)
           </div>
-          <div className="grid grid-cols-12">
+          <div className="grid grid-cols-12 gap-1">
             <span className="col-span-4 text-neutral-700">Name</span>
-            <span className="col-span-8 font-semibold uppercase">
-              : {customer.name || '—'}
+            <span className="col-span-8 font-semibold uppercase break-words">
+              {business.name || '—'}
             </span>
           </div>
-          <div className="grid grid-cols-12">
+          <div className="grid grid-cols-12 gap-1">
             <span className="col-span-4 text-neutral-700">Address</span>
-            <span className="col-span-8">
-              :{' '}
-              {[customer.billingAddress, customer.city, customer.pincode]
+            <span className="col-span-8 break-words">
+              {[business.address, business.city, business.pincode]
                 .filter(Boolean)
                 .join(', ') || '—'}
             </span>
           </div>
-          <div className="grid grid-cols-12">
+          <div className="grid grid-cols-12 gap-1">
             <span className="col-span-4 text-neutral-700">State &amp; Code</span>
-            <span className="col-span-8 uppercase">: {customer.state || '—'}</span>
+            <span className="col-span-8 uppercase">{business.state || '—'}</span>
           </div>
-          <div className="grid grid-cols-12">
+          <div className="grid grid-cols-12 gap-1">
             <span className="col-span-4 text-neutral-700">GSTIN</span>
-            <span className="col-span-8 font-mono">: {customer.gstin || 'UNREGISTERED'}</span>
+            <span className="col-span-8 font-mono">{business.gstin || '—'}</span>
           </div>
-          <div className="grid grid-cols-12">
+          <div className="grid grid-cols-12 gap-1">
             <span className="col-span-4 text-neutral-700">PAN No.</span>
-            <span className="col-span-8 font-mono">: {customer.pan || '—'}</span>
+            <span className="col-span-8 font-mono">{business.pan || '—'}</span>
           </div>
+          {(business.phone || business.email) && (
+            <div className="grid grid-cols-12 gap-1">
+              <span className="col-span-4 text-neutral-700">Contact</span>
+              <span className="col-span-8 font-mono break-words">
+                {[business.phone, business.email].filter(Boolean).join(' • ')}
+              </span>
+            </div>
+          )}
         </div>
 
-        <div className="px-2.5 py-1.5 space-y-0.5">
+        <div className="px-2.5 py-1.5 space-y-1">
           <div className="font-bold text-neutral-950 mb-0.5">
-            Details of the Receiver (Place of Supply)
+            Details of Receiver (Billed To)
           </div>
-          <div className="grid grid-cols-12">
+          <div className="grid grid-cols-12 gap-1">
             <span className="col-span-4 text-neutral-700">Name</span>
-            <span className="col-span-8 font-semibold uppercase">
-              : {customer.name || '—'}
+            <span className="col-span-8 font-semibold uppercase break-words">
+              {customer.name || '—'}
             </span>
           </div>
-          <div className="grid grid-cols-12">
+          <div className="grid grid-cols-12 gap-1">
             <span className="col-span-4 text-neutral-700">Address</span>
-            <span className="col-span-8">
-              :{' '}
+            <span className="col-span-8 break-words">
               {[
-                customer.shippingAddress || customer.billingAddress,
+                customer.billingAddress || customer.shippingAddress,
                 customer.city,
                 customer.pincode,
               ]
@@ -201,19 +194,19 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
                 .join(', ') || '—'}
             </span>
           </div>
-          <div className="grid grid-cols-12">
+          <div className="grid grid-cols-12 gap-1">
             <span className="col-span-4 text-neutral-700">State &amp; Code</span>
             <span className="col-span-8 uppercase">
-              : {customer.placeOfSupply || customer.state || '—'}
+              {customer.placeOfSupply || customer.state || '—'}
             </span>
           </div>
-          <div className="grid grid-cols-12">
+          <div className="grid grid-cols-12 gap-1">
             <span className="col-span-4 text-neutral-700">GSTIN</span>
-            <span className="col-span-8 font-mono">: {customer.gstin || 'UNREGISTERED'}</span>
+            <span className="col-span-8 font-mono">{customer.gstin || 'UNREGISTERED'}</span>
           </div>
-          <div className="grid grid-cols-12">
+          <div className="grid grid-cols-12 gap-1">
             <span className="col-span-4 text-neutral-700">PAN No.</span>
-            <span className="col-span-8 font-mono">: {customer.pan || '—'}</span>
+            <span className="col-span-8 font-mono">{customer.pan || '—'}</span>
           </div>
         </div>
       </div>

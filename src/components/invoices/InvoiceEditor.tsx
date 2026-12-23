@@ -564,9 +564,16 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
     'Advance Payment',
   ];
 
+  const formatLocalYmd = (dt: Date): string =>
+    [
+      dt.getFullYear(),
+      String(dt.getMonth() + 1).padStart(2, '0'),
+      String(dt.getDate()).padStart(2, '0'),
+    ].join('-');
+
   const computeDueDate = (baseDate: string, terms: string, fallback: string): string => {
     if (!baseDate) return fallback;
-    const daysMatch = terms.match(/^Net\s+(\d+)\s+Days$/i);
+    const daysMatch = terms.match(/^Net\s+(\d+)\s+Days?$/i);
     const days =
       terms === 'Due on Receipt' || terms === 'Advance Payment'
         ? 0
@@ -577,7 +584,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
       const dt = new Date(`${baseDate}T00:00:00`);
       if (!Number.isNaN(dt.getTime())) {
         dt.setDate(dt.getDate() + days);
-        return dt.toISOString().split('T')[0];
+        return formatLocalYmd(dt);
       }
     }
     return fallback;
@@ -596,6 +603,30 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
         ...formData.metadata,
         paymentTerms: terms,
         dueDate: nextDueDate,
+      },
+    });
+  };
+
+  const handleDueDateChange = (newDueDate: string) => {
+    let nextTerms = formData.metadata.paymentTerms;
+    if (formData.metadata.invoiceDate && newDueDate) {
+      const start = new Date(`${formData.metadata.invoiceDate}T00:00:00`);
+      const end = new Date(`${newDueDate}T00:00:00`);
+      if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime())) {
+        const diffDays = Math.round((end.getTime() - start.getTime()) / 86400000);
+        if (diffDays === 0) {
+          nextTerms = 'Due on Receipt';
+        } else if (diffDays > 0) {
+          nextTerms = `Net ${diffDays} Days`;
+        }
+      }
+    }
+    onChange({
+      ...formData,
+      metadata: {
+        ...formData.metadata,
+        dueDate: newDueDate,
+        paymentTerms: nextTerms,
       },
     });
   };
@@ -671,7 +702,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
       const dt = new Date(`${formData.metadata.invoiceDate}T00:00:00`);
       if (!Number.isNaN(dt.getTime())) {
         dt.setDate(dt.getDate() + termsDays);
-        nextDueDate = dt.toISOString().split('T')[0];
+        nextDueDate = formatLocalYmd(dt);
       }
     }
 
@@ -973,7 +1004,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
             <input
               type="date"
               value={formData.metadata.dueDate}
-              onChange={(e) => updateMeta('dueDate', e.target.value)}
+              onChange={(e) => handleDueDateChange(e.target.value)}
               className="w-full px-3 py-2 border border-neutral-300 rounded-xs font-mono focus:outline-none focus:border-neutral-900"
             />
           </div>
