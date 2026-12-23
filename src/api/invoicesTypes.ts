@@ -68,6 +68,7 @@ export interface CreateInvoiceItemDto {
 
 export interface CreateInvoiceDto {
   customerId: string;
+  invoiceNumber?: string;
   invoiceDate: string;
   dueDate?: string;
   notes?: string;

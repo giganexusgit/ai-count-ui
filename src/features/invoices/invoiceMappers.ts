@@ -111,6 +111,7 @@ export const toCreateInvoiceRequestFromForm = (
   customerId: string,
 ): CreateInvoiceDto => ({
   customerId,
+  invoiceNumber: formData.metadata.invoiceNumber?.trim() ?? '',
   invoiceDate: formData.metadata.invoiceDate,
   dueDate: formData.metadata.dueDate || undefined,
   notes: formData.notes?.trim() ? formData.notes : undefined,

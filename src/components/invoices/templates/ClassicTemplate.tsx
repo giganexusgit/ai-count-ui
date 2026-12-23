@@ -13,494 +13,641 @@ const formatNum = (val: number) =>
     maximumFractionDigits: 2,
   });
 
+const extractStateNameAndCode = (state?: string, gstin?: string): string => {
+  const cleanState = (state || '').trim();
+  const gstinCode = (gstin || '').trim().slice(0, 2);
+  const parenMatch = cleanState.match(/^(.*?)\s*\((\d{2})\)$/);
+  if (parenMatch) {
+    return `${parenMatch[1].trim()}, Code : ${parenMatch[2]}`;
+  }
+  if (cleanState && /^\d{2}$/.test(gstinCode)) {
+    return `${cleanState}, Code : ${gstinCode}`;
+  }
+  return cleanState || (/^\d{2}$/.test(gstinCode) ? `Code : ${gstinCode}` : '—');
+};
+
+const formatInrWordsWithPaise = (amount: number): string => {
+  const rounded = Math.round((Number(amount) || 0) * 100) / 100;
+  const rupees = Math.floor(rounded);
+  const paise = Math.round((rounded - rupees) * 100);
+  const rupeeWords = numberToWordsIndian(rupees);
+  if (paise > 0) {
+    return `INR ${rupeeWords} and ${numberToWordsIndian(paise)} paise Only`;
+  }
+  return `INR ${rupeeWords} Only`;
+};
+
 export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations }) => {
   const { business, customer, metadata, items } = data;
   const isInterstate = metadata.isInterstate;
 
   const totalQty = items.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0);
-  const totalGross = items.reduce(
-    (sum, it) => sum + (Number(it.quantity) || 0) * (Number(it.rate) || 0),
-    0,
-  );
+  const primaryUnit = (items[0]?.unit || 'nos').toLowerCase();
 
-  const invoiceWords = numberToWordsIndian(Math.round(calculations.rawTotal));
-  const roundOffAbs = Math.abs(calculations.roundOff);
-  const roundOffWords =
-    roundOffAbs > 0 ? numberToWordsIndian(roundOffAbs) : 'Zero';
-  const payableWords = numberToWordsIndian(Math.round(calculations.grandTotal));
+  const payableWords = `INR ${numberToWordsIndian(Math.round(calculations.grandTotal))} Only`;
+  const totalTaxAmount = isInterstate
+    ? calculations.totalIgst
+    : calculations.totalCgst + calculations.totalSgst;
+  const taxWords = formatInrWordsWithPaise(totalTaxAmount);
+
+  const sellerAddress = [business.address, business.city, business.pincode]
+    .filter(Boolean)
+    .join(', ');
+  const sellerStateText = extractStateNameAndCode(business.state, business.gstin);
+
+  const shipAddress = [
+    customer.shippingAddress || customer.billingAddress,
+    customer.city,
+    customer.pincode,
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const billAddress = [
+    customer.billingAddress || customer.shippingAddress,
+    customer.city,
+    customer.pincode,
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const custStateText = extractStateNameAndCode(
+    customer.state || customer.placeOfSupply,
+    customer.gstin,
+  );
+  const placeOfSupplyText = (customer.placeOfSupply || customer.state || '—')
+    .replace(/\s*\(\d{2}\)$/, '')
+    .trim();
+
+  // Group items by HSN/SAC for the tax summary table
+  const hsnGroups = Object.values(
+    items.reduce<
+      Record<
+        string,
+        {
+          hsn: string;
+          taxableValue: number;
+          cgstRate: number;
+          cgstAmt: number;
+          sgstRate: number;
+          sgstAmt: number;
+          igstRate: number;
+          igstAmt: number;
+          totalTax: number;
+        }
+      >
+    >((acc, item) => {
+      const hsnKey = (item.hsn || '—').trim() || '—';
+      const rate = Number(item.gstRate) || 0;
+      const halfRate = rate / 2;
+      if (!acc[hsnKey]) {
+        acc[hsnKey] = {
+          hsn: hsnKey,
+          taxableValue: 0,
+          cgstRate: halfRate,
+          cgstAmt: 0,
+          sgstRate: halfRate,
+          sgstAmt: 0,
+          igstRate: rate,
+          igstAmt: 0,
+          totalTax: 0,
+        };
+      }
+      acc[hsnKey].taxableValue += Number(item.amount) || 0;
+      acc[hsnKey].cgstAmt += Number(item.cgst) || 0;
+      acc[hsnKey].sgstAmt += Number(item.sgst) || 0;
+      acc[hsnKey].igstAmt += Number(item.igst) || 0;
+      acc[hsnKey].totalTax +=
+        (Number(item.cgst) || 0) + (Number(item.sgst) || 0) + (Number(item.igst) || 0);
+      return acc;
+    }, {}),
+  );
 
   return (
     <div className="invoice-document bg-white text-neutral-900 text-[10px] leading-snug p-5 sm:p-6 font-sans border border-neutral-300 shadow-xs w-full max-w-4xl mx-auto print:max-w-none print:w-full print:p-0 print:border-none print:shadow-none">
-      {/* Top Banner */}
-      <div className="grid grid-cols-12 items-center border-b border-neutral-800 pb-2 mb-1.5">
-        <div className="col-span-3 text-[10px] font-semibold text-neutral-700">
-          Original for Recipient
-        </div>
-        <div className="col-span-6 text-center">
-          <div className="text-sm font-bold uppercase tracking-wider text-neutral-950">
-            TAX INVOICE
-          </div>
-          <div className="text-[10px] text-neutral-700">
-            Tax Invoice under Rule 46 of CGST Rules 2017
-          </div>
-        </div>
-        <div className="col-span-3 flex justify-end">
-          <img
-            src="/logo.png"
-            alt="Logo"
-            className="h-9 w-auto object-contain shrink-0"
-          />
-        </div>
+      {/* Centered Tally Title */}
+      <div className="text-center pb-1.5">
+        <div className="text-[13px] font-bold text-neutral-950">Tax Invoice</div>
       </div>
 
-      {/* Supplier Header Bar */}
+      {/* Main Outer Box */}
       <div className="border border-neutral-800 text-[10px]">
-        <div className="px-3 py-2 bg-neutral-100 flex items-center justify-between gap-4">
-          <span className="text-xs font-bold uppercase tracking-wide text-neutral-950">
-            {business.name || 'ORGANIZATION NAME'}
-          </span>
-          <div className="flex items-center gap-4 font-mono text-[9.5px] text-neutral-800">
-            <span>
-              <strong className="font-sans text-neutral-600">GSTIN:</strong>{' '}
-              {business.gstin || '—'}
-            </span>
-            <span>
-              <strong className="font-sans text-neutral-600">PAN:</strong>{' '}
-              {business.pan || '—'}
-            </span>
-            <span className="uppercase">
-              <strong className="font-sans text-neutral-600 normal-case">State:</strong>{' '}
-              {business.state || '—'}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Order / Dispatch & Invoice Metadata Grid */}
-      <div className="border-x border-b border-neutral-800 grid grid-cols-2 divide-x divide-neutral-800 text-[10px]">
-        <div className="px-2.5 py-1.5 space-y-0.5">
-          <div className="grid grid-cols-12 gap-1">
-            <span className="col-span-5 text-neutral-700">PO/SO Number</span>
-            <span className="col-span-7 font-mono">{metadata.poNumber || '—'}</span>
-          </div>
-          <div className="grid grid-cols-12 gap-1">
-            <span className="col-span-5 text-neutral-700">DO Number</span>
-            <span className="col-span-7 font-mono">{metadata.doNumber || '—'}</span>
-          </div>
-          <div className="grid grid-cols-12 gap-1">
-            <span className="col-span-5 text-neutral-700">Transporter Name</span>
-            <span className="col-span-7">{metadata.transporterName || '—'}</span>
-          </div>
-          <div className="grid grid-cols-12 gap-1">
-            <span className="col-span-5 text-neutral-700">Vehicle Number</span>
-            <span className="col-span-7 font-mono">{metadata.vehicleNumber || '—'}</span>
-          </div>
-          <div className="grid grid-cols-12 gap-1">
-            <span className="col-span-5 text-neutral-700">Payment Terms</span>
-            <span className="col-span-7">{metadata.paymentTerms || 'Net 30 Days'}</span>
-          </div>
-        </div>
-
-        <div className="px-2.5 py-1.5 space-y-0.5">
-          <div className="grid grid-cols-12 gap-1">
-            <span className="col-span-5 text-neutral-700">Invoice Number</span>
-            <span className="col-span-7 font-mono font-bold">
-              {metadata.invoiceNumber || 'DRAFT'}
-            </span>
-          </div>
-          <div className="grid grid-cols-12 gap-1">
-            <span className="col-span-5 text-neutral-700">Invoice Date</span>
-            <span className="col-span-7 font-mono">{formatDate(metadata.invoiceDate)}</span>
-          </div>
-          <div className="grid grid-cols-12 gap-1">
-            <span className="col-span-5 text-neutral-700">Due Date</span>
-            <span className="col-span-7 font-mono">{formatDate(metadata.dueDate)}</span>
-          </div>
-          <div className="grid grid-cols-12 gap-1">
-            <span className="col-span-5 text-neutral-700">LR / RR / GC No.</span>
-            <span className="col-span-7 font-mono">{metadata.lrNumber || '—'}</span>
-          </div>
-          <div className="grid grid-cols-12 gap-1">
-            <span className="col-span-5 text-neutral-700">E-Way Bill No. / Date</span>
-            <span className="col-span-7 font-mono">
-              {metadata.ewayBillNo || '—'}
-              {metadata.ewayBillDate ? ` (${formatDate(metadata.ewayBillDate)})` : ''}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Supplier (Billed From) & Receiver (Billed To) */}
-      <div className="border-x border-b border-neutral-800 grid grid-cols-2 divide-x divide-neutral-800 text-[10px]">
-        <div className="px-2.5 py-1.5 space-y-1">
-          <div className="font-bold text-neutral-950 mb-0.5">
-            Details of Supplier (Billed From)
-          </div>
-          <div className="grid grid-cols-12 gap-1">
-            <span className="col-span-4 text-neutral-700">Name</span>
-            <span className="col-span-8 font-semibold uppercase break-words">
-              {business.name || '—'}
-            </span>
-          </div>
-          <div className="grid grid-cols-12 gap-1">
-            <span className="col-span-4 text-neutral-700">Address</span>
-            <span className="col-span-8 break-words">
-              {[business.address, business.city, business.pincode]
-                .filter(Boolean)
-                .join(', ') || '—'}
-            </span>
-          </div>
-          <div className="grid grid-cols-12 gap-1">
-            <span className="col-span-4 text-neutral-700">State &amp; Code</span>
-            <span className="col-span-8 uppercase">{business.state || '—'}</span>
-          </div>
-          <div className="grid grid-cols-12 gap-1">
-            <span className="col-span-4 text-neutral-700">GSTIN</span>
-            <span className="col-span-8 font-mono">{business.gstin || '—'}</span>
-          </div>
-          <div className="grid grid-cols-12 gap-1">
-            <span className="col-span-4 text-neutral-700">PAN No.</span>
-            <span className="col-span-8 font-mono">{business.pan || '—'}</span>
-          </div>
-          {(business.phone || business.email) && (
-            <div className="grid grid-cols-12 gap-1">
-              <span className="col-span-4 text-neutral-700">Contact</span>
-              <span className="col-span-8 font-mono break-words">
-                {[business.phone, business.email].filter(Boolean).join(' • ')}
-              </span>
+        {/* Header Split: Left = Seller/Consignee/Buyer, Right = Invoice & Dispatch Metadata */}
+        <div className="grid grid-cols-12 divide-x divide-neutral-800">
+          {/* Left Column (50%) */}
+          <div className="col-span-6 divide-y divide-neutral-800">
+            {/* User / Business Credentials */}
+            <div className="px-2 py-1.5 space-y-0.5">
+              <div className="font-bold text-[11px] text-neutral-950">
+                {business.name || 'ORGANIZATION NAME'}
+              </div>
+              {sellerAddress && (
+                <div className="text-neutral-900 uppercase whitespace-pre-line break-words">
+                  {sellerAddress}
+                </div>
+              )}
+              <div>GSTIN/UIN: {business.gstin || '—'}</div>
+              <div>State Name : {sellerStateText}</div>
+              {(business.phone || business.email) && (
+                <div className="text-[9.5px] text-neutral-700">
+                  {[business.phone ? `Ph: ${business.phone}` : '', business.email || '']
+                    .filter(Boolean)
+                    .join(' • ')}
+                </div>
+              )}
             </div>
-          )}
+
+            {/* Consignee (Ship to) */}
+            <div className="px-2 py-1.5 space-y-0.5">
+              <div className="text-neutral-700">Consignee (Ship to)</div>
+              <div className="font-bold text-neutral-950">
+                {customer.name || '—'}
+              </div>
+              {shipAddress && (
+                <div className="text-neutral-900 whitespace-pre-line break-words">
+                  {shipAddress}
+                </div>
+              )}
+              <div className="grid grid-cols-12">
+                <span className="col-span-4">GSTIN/UIN</span>
+                <span className="col-span-8">: {customer.gstin || 'UNREGISTERED'}</span>
+              </div>
+              <div className="grid grid-cols-12">
+                <span className="col-span-4">State Name</span>
+                <span className="col-span-8">: {custStateText}</span>
+              </div>
+            </div>
+
+            {/* Buyer (Bill to) */}
+            <div className="px-2 py-1.5 space-y-0.5">
+              <div className="text-neutral-700">Buyer (Bill to)</div>
+              <div className="font-bold text-neutral-950">
+                {customer.name || '—'}
+              </div>
+              {billAddress && (
+                <div className="text-neutral-900 whitespace-pre-line break-words">
+                  {billAddress}
+                </div>
+              )}
+              <div className="grid grid-cols-12">
+                <span className="col-span-4">GSTIN/UIN</span>
+                <span className="col-span-8">: {customer.gstin || 'UNREGISTERED'}</span>
+              </div>
+              <div className="grid grid-cols-12">
+                <span className="col-span-4">State Name</span>
+                <span className="col-span-8">: {custStateText}</span>
+              </div>
+              <div className="grid grid-cols-12">
+                <span className="col-span-4">Place of Supply</span>
+                <span className="col-span-8">: {placeOfSupplyText}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Column (50%) - Tally Metadata Grid */}
+          <div className="col-span-6 flex flex-col divide-y divide-neutral-800">
+            <div className="grid grid-cols-2 divide-x divide-neutral-800">
+              <div className="px-2 py-1 min-h-[34px]">
+                <div className="text-[9.5px] text-neutral-700">Invoice No.</div>
+                <div className="font-bold text-neutral-950 font-mono">
+                  {metadata.invoiceNumber || 'DRAFT'}
+                </div>
+              </div>
+              <div className="px-2 py-1 min-h-[34px]">
+                <div className="text-[9.5px] text-neutral-700">Dated</div>
+                <div className="font-bold text-neutral-950">
+                  {formatDate(metadata.invoiceDate)}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 divide-x divide-neutral-800">
+              <div className="px-2 py-1 min-h-[34px]">
+                <div className="text-[9.5px] text-neutral-700">Delivery Note</div>
+                <div className="font-medium text-neutral-950">{metadata.doNumber || ''}</div>
+              </div>
+              <div className="px-2 py-1 min-h-[34px]">
+                <div className="text-[9.5px] text-neutral-700">Mode/Terms of Payment</div>
+                <div className="font-medium text-neutral-950">
+                  {metadata.paymentTerms || ''}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 divide-x divide-neutral-800">
+              <div className="px-2 py-1 min-h-[34px]">
+                <div className="text-[9.5px] text-neutral-700">Reference No. &amp; Date.</div>
+                <div className="font-medium text-neutral-950">
+                  {metadata.ewayBillNo
+                    ? `${metadata.ewayBillNo}${metadata.ewayBillDate ? ` (${formatDate(metadata.ewayBillDate)})` : ''}`
+                    : ''}
+                </div>
+              </div>
+              <div className="px-2 py-1 min-h-[34px]">
+                <div className="text-[9.5px] text-neutral-700">Other References</div>
+                <div className="font-medium text-neutral-950">
+                  {metadata.dueDate ? `Due: ${formatDate(metadata.dueDate)}` : ''}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 divide-x divide-neutral-800">
+              <div className="px-2 py-1 min-h-[34px]">
+                <div className="text-[9.5px] text-neutral-700">Buyer&apos;s Order No.</div>
+                <div className="font-medium text-neutral-950">{metadata.poNumber || ''}</div>
+              </div>
+              <div className="px-2 py-1 min-h-[34px]">
+                <div className="text-[9.5px] text-neutral-700">Dated</div>
+                <div className="font-medium text-neutral-950"></div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 divide-x divide-neutral-800">
+              <div className="px-2 py-1 min-h-[34px]">
+                <div className="text-[9.5px] text-neutral-700">Dispatch Doc No.</div>
+                <div className="font-medium text-neutral-950">{metadata.lrNumber || ''}</div>
+              </div>
+              <div className="px-2 py-1 min-h-[34px]">
+                <div className="text-[9.5px] text-neutral-700">Delivery Note Date</div>
+                <div className="font-medium text-neutral-950"></div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 divide-x divide-neutral-800">
+              <div className="px-2 py-1 min-h-[34px]">
+                <div className="text-[9.5px] text-neutral-700">Dispatched through</div>
+                <div className="font-medium text-neutral-950">
+                  {metadata.transporterName || ''}
+                </div>
+              </div>
+              <div className="px-2 py-1 min-h-[34px]">
+                <div className="text-[9.5px] text-neutral-700">Destination</div>
+                <div className="font-medium text-neutral-950">
+                  {customer.city || placeOfSupplyText || ''}
+                </div>
+              </div>
+            </div>
+
+            <div className="px-2 py-1 flex-1 min-h-[42px]">
+              <div className="text-[9.5px] text-neutral-700">Terms of Delivery</div>
+              <div className="font-medium text-neutral-950">
+                {metadata.vehicleNumber ? `Vehicle No: ${metadata.vehicleNumber}` : ''}
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div className="px-2.5 py-1.5 space-y-1">
-          <div className="font-bold text-neutral-950 mb-0.5">
-            Details of Receiver (Billed To)
-          </div>
-          <div className="grid grid-cols-12 gap-1">
-            <span className="col-span-4 text-neutral-700">Name</span>
-            <span className="col-span-8 font-semibold uppercase break-words">
-              {customer.name || '—'}
-            </span>
-          </div>
-          <div className="grid grid-cols-12 gap-1">
-            <span className="col-span-4 text-neutral-700">Address</span>
-            <span className="col-span-8 break-words">
-              {[
-                customer.billingAddress || customer.shippingAddress,
-                customer.city,
-                customer.pincode,
-              ]
-                .filter(Boolean)
-                .join(', ') || '—'}
-            </span>
-          </div>
-          <div className="grid grid-cols-12 gap-1">
-            <span className="col-span-4 text-neutral-700">State &amp; Code</span>
-            <span className="col-span-8 uppercase">
-              {customer.placeOfSupply || customer.state || '—'}
-            </span>
-          </div>
-          <div className="grid grid-cols-12 gap-1">
-            <span className="col-span-4 text-neutral-700">GSTIN</span>
-            <span className="col-span-8 font-mono">{customer.gstin || 'UNREGISTERED'}</span>
-          </div>
-          <div className="grid grid-cols-12 gap-1">
-            <span className="col-span-4 text-neutral-700">PAN No.</span>
-            <span className="col-span-8 font-mono">{customer.pan || '—'}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Line Items Table */}
-      <div className="border-x border-b border-neutral-800 overflow-x-auto">
-        <table className="w-full border-collapse text-[9px] leading-tight">
-          <thead>
-            <tr className="bg-neutral-100 border-b border-neutral-800 font-bold text-neutral-900">
-              <th rowSpan={2} className="border-r border-neutral-800 px-1 py-1 text-center w-6">
-                Sr.
-              </th>
-              <th rowSpan={2} className="border-r border-neutral-800 px-1.5 py-1 text-left min-w-[145px]">
-                Material &amp; Description
-              </th>
-              <th rowSpan={2} className="border-r border-neutral-800 px-1 py-1 text-center whitespace-nowrap">
-                HSN
-              </th>
-              <th rowSpan={2} className="border-r border-neutral-800 px-1 py-1 text-right whitespace-nowrap">
-                Qty
-              </th>
-              <th rowSpan={2} className="border-r border-neutral-800 px-1 py-1 text-center whitespace-nowrap">
-                Unit
-              </th>
-              <th rowSpan={2} className="border-r border-neutral-800 px-1 py-1 text-right">
-                Unit Price
-              </th>
-              <th rowSpan={2} className="border-r border-neutral-800 px-1 py-1 text-right">
-                Total
-              </th>
-              <th rowSpan={2} className="border-r border-neutral-800 px-1 py-1 text-right">
-                Disc.
-              </th>
-              <th rowSpan={2} className="border-r border-neutral-800 px-1 py-1 text-right">
-                Taxable Value
-              </th>
-              {isInterstate ? (
-                <th colSpan={2} className="border-r border-b border-neutral-800 px-1 py-0.5 text-center">
-                  IGST
+        {/* Line Items Table (Tally Style) */}
+        <div className="border-t border-neutral-800 overflow-x-auto">
+          <table className="w-full border-collapse text-[10px]">
+            <thead>
+              <tr className="border-b border-neutral-800 text-neutral-900">
+                <th className="border-r border-neutral-800 px-1.5 py-1 text-center font-normal w-8">
+                  Sl
+                  <br />
+                  No.
                 </th>
-              ) : (
-                <>
-                  <th colSpan={2} className="border-r border-b border-neutral-800 px-1 py-0.5 text-center">
-                    CGST
-                  </th>
-                  <th colSpan={2} className="border-r border-b border-neutral-800 px-1 py-0.5 text-center">
-                    SGST
-                  </th>
-                </>
-              )}
-              <th colSpan={2} className="border-b border-neutral-800 px-1 py-0.5 text-center">
-                TOTAL
-              </th>
-            </tr>
-            <tr className="bg-neutral-100 border-b border-neutral-800 font-semibold text-neutral-800">
-              {isInterstate ? (
-                <>
-                  <th className="border-r border-neutral-800 px-1 py-0.5 text-right whitespace-nowrap">Rate%</th>
-                  <th className="border-r border-neutral-800 px-1 py-0.5 text-right whitespace-nowrap">Amt.</th>
-                </>
-              ) : (
-                <>
-                  <th className="border-r border-neutral-800 px-1 py-0.5 text-right whitespace-nowrap">Rate%</th>
-                  <th className="border-r border-neutral-800 px-1 py-0.5 text-right whitespace-nowrap">Amt.</th>
-                  <th className="border-r border-neutral-800 px-1 py-0.5 text-right whitespace-nowrap">Rate%</th>
-                  <th className="border-r border-neutral-800 px-1 py-0.5 text-right whitespace-nowrap">Amt.</th>
-                </>
-              )}
-              <th className="border-r border-neutral-800 px-1 py-0.5 text-right whitespace-nowrap">Rate%</th>
-              <th className="px-1 py-0.5 text-right whitespace-nowrap">Amt.</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-neutral-300">
-            {items.map((item, idx) => {
-              const gross = (Number(item.quantity) || 0) * (Number(item.rate) || 0);
-              const discAmt = gross * ((Number(item.discountPct) || 0) / 100);
-              const halfRate = (Number(item.gstRate) || 0) / 2;
+                <th className="border-r border-neutral-800 px-2 py-1 text-center font-normal">
+                  Description of Goods
+                </th>
+                <th className="border-r border-neutral-800 px-1.5 py-1 text-center font-normal whitespace-nowrap w-16">
+                  HSN/SAC
+                </th>
+                <th className="border-r border-neutral-800 px-1.5 py-1 text-center font-normal whitespace-nowrap w-20">
+                  Quantity
+                </th>
+                <th className="border-r border-neutral-800 px-1.5 py-1 text-center font-normal whitespace-nowrap w-20">
+                  Rate
+                </th>
+                <th className="border-r border-neutral-800 px-1.5 py-1 text-center font-normal whitespace-nowrap w-10">
+                  per
+                </th>
+                <th className="px-2 py-1 text-center font-normal whitespace-nowrap w-24">
+                  Amount
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item, idx) => {
+                const unitLabel = (item.unit || 'nos').toLowerCase();
+                const displayDesc =
+                  item.productName && item.description && item.description !== item.productName
+                    ? `${item.productName} (${item.description})`
+                    : item.description || item.productName || '—';
 
-              return (
-                <tr key={item.id} className="align-top">
-                  <td className="border-r border-neutral-800 px-1 py-1 text-center font-mono">
-                    {idx + 1}
+                return (
+                  <tr key={item.id} className="align-top">
+                    <td className="border-r border-neutral-800 px-1.5 pt-1.5 pb-1 text-center">
+                      {idx + 1}
+                    </td>
+                    <td className="border-r border-neutral-800 px-2 pt-1.5 pb-1 font-bold text-neutral-950">
+                      {displayDesc}
+                    </td>
+                    <td className="border-r border-neutral-800 px-1.5 pt-1.5 pb-1 text-center">
+                      {item.hsn || '—'}
+                    </td>
+                    <td className="border-r border-neutral-800 px-1.5 pt-1.5 pb-1 text-right font-bold whitespace-nowrap">
+                      {formatNum(item.quantity)} {unitLabel}
+                    </td>
+                    <td className="border-r border-neutral-800 px-1.5 pt-1.5 pb-1 text-right whitespace-nowrap">
+                      {formatNum(item.rate)}
+                    </td>
+                    <td className="border-r border-neutral-800 px-1.5 pt-1.5 pb-1 text-center whitespace-nowrap">
+                      {unitLabel}
+                    </td>
+                    <td className="px-2 pt-1.5 pb-1 text-right font-bold whitespace-nowrap">
+                      {formatNum(item.amount)}
+                    </td>
+                  </tr>
+                );
+              })}
+
+              {/* Tax rows inside the table (CGST/SGST or IGST) */}
+              {!isInterstate ? (
+                <>
+                  <tr>
+                    <td className="border-r border-neutral-800 px-1.5 pt-3"></td>
+                    <td className="border-r border-neutral-800 px-2 pt-3 text-right font-bold italic">
+                      CGST
+                    </td>
+                    <td className="border-r border-neutral-800 px-1.5 pt-3"></td>
+                    <td className="border-r border-neutral-800 px-1.5 pt-3"></td>
+                    <td className="border-r border-neutral-800 px-1.5 pt-3"></td>
+                    <td className="border-r border-neutral-800 px-1.5 pt-3"></td>
+                    <td className="px-2 pt-3 text-right font-bold">
+                      {formatNum(calculations.totalCgst)}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="border-r border-neutral-800 px-1.5 py-0.5"></td>
+                    <td className="border-r border-neutral-800 px-2 py-0.5 text-right font-bold italic">
+                      SGST
+                    </td>
+                    <td className="border-r border-neutral-800 px-1.5 py-0.5"></td>
+                    <td className="border-r border-neutral-800 px-1.5 py-0.5"></td>
+                    <td className="border-r border-neutral-800 px-1.5 py-0.5"></td>
+                    <td className="border-r border-neutral-800 px-1.5 py-0.5"></td>
+                    <td className="px-2 py-0.5 text-right font-bold">
+                      {formatNum(calculations.totalSgst)}
+                    </td>
+                  </tr>
+                </>
+              ) : (
+                <tr>
+                  <td className="border-r border-neutral-800 px-1.5 pt-3 pb-0.5"></td>
+                  <td className="border-r border-neutral-800 px-2 pt-3 pb-0.5 text-right font-bold italic">
+                    IGST
                   </td>
-                  <td className="border-r border-neutral-800 px-1.5 py-1 font-medium text-neutral-950 min-w-[145px]">
-                    {item.productName && item.description && item.description !== item.productName
-                      ? `${item.productName} (${item.description})`
-                      : item.description || item.productName || '—'}
+                  <td className="border-r border-neutral-800 px-1.5 pt-3 pb-0.5"></td>
+                  <td className="border-r border-neutral-800 px-1.5 pt-3 pb-0.5"></td>
+                  <td className="border-r border-neutral-800 px-1.5 pt-3 pb-0.5"></td>
+                  <td className="border-r border-neutral-800 px-1.5 pt-3 pb-0.5"></td>
+                  <td className="px-2 pt-3 pb-0.5 text-right font-bold">
+                    {formatNum(calculations.totalIgst)}
                   </td>
-                  <td className="border-r border-neutral-800 px-1 py-1 text-center font-mono whitespace-nowrap">
-                    {item.hsn || '—'}
+                </tr>
+              )}
+
+              {/* Round Off row if non-zero */}
+              {Math.abs(calculations.roundOff) > 0 && (
+                <tr>
+                  <td className="border-r border-neutral-800 px-1.5 pb-2"></td>
+                  <td className="border-r border-neutral-800 px-2 pb-2">
+                    <div className="flex justify-between">
+                      <span className="italic">
+                        {calculations.roundOff < 0 ? 'Less :' : 'Add :'}
+                      </span>
+                      <span className="font-bold italic">RO</span>
+                    </div>
                   </td>
-                  <td className="border-r border-neutral-800 px-1 py-1 text-right font-mono whitespace-nowrap">
-                    {formatNum(item.quantity)}
+                  <td className="border-r border-neutral-800 px-1.5 pb-2"></td>
+                  <td className="border-r border-neutral-800 px-1.5 pb-2"></td>
+                  <td className="border-r border-neutral-800 px-1.5 pb-2"></td>
+                  <td className="border-r border-neutral-800 px-1.5 pb-2"></td>
+                  <td className="px-2 pb-2 text-right font-bold">
+                    {calculations.roundOff < 0
+                      ? `(-)${Math.abs(calculations.roundOff).toFixed(2)}`
+                      : Math.abs(calculations.roundOff).toFixed(2)}
                   </td>
-                  <td className="border-r border-neutral-800 px-1 py-1 text-center font-mono whitespace-nowrap">
-                    {item.unit || 'PCS'}
-                  </td>
-                  <td className="border-r border-neutral-800 px-1 py-1 text-right font-mono whitespace-nowrap">
-                    {formatNum(item.rate)}
-                  </td>
-                  <td className="border-r border-neutral-800 px-1 py-1 text-right font-mono whitespace-nowrap">
-                    {formatNum(gross)}
-                  </td>
-                  <td className="border-r border-neutral-800 px-1 py-1 text-right font-mono whitespace-nowrap">
-                    {formatNum(discAmt)}
-                  </td>
-                  <td className="border-r border-neutral-800 px-1 py-1 text-right font-mono whitespace-nowrap">
-                    {formatNum(item.amount)}
+                </tr>
+              )}
+            </tbody>
+            <tfoot>
+              <tr className="border-t border-neutral-800 text-neutral-950">
+                <td className="border-r border-neutral-800 px-1.5 py-1"></td>
+                <td className="border-r border-neutral-800 px-2 py-1 text-right">
+                  Total
+                </td>
+                <td className="border-r border-neutral-800 px-1.5 py-1"></td>
+                <td className="border-r border-neutral-800 px-1.5 py-1 text-right font-bold whitespace-nowrap">
+                  {formatNum(totalQty)} {primaryUnit}
+                </td>
+                <td className="border-r border-neutral-800 px-1.5 py-1"></td>
+                <td className="border-r border-neutral-800 px-1.5 py-1"></td>
+                <td className="px-2 py-1 text-right font-bold text-[11px] whitespace-nowrap">
+                  ₹ {formatNum(calculations.grandTotal)}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        {/* Amount Chargeable (in words) */}
+        <div className="border-t border-neutral-800 px-2 py-1">
+          <div className="flex items-center justify-between text-[9.5px]">
+            <span>Amount Chargeable (in words)</span>
+            <span className="italic">E. &amp; O.E</span>
+          </div>
+          <div className="font-bold text-[10.5px] text-neutral-950">{payableWords}</div>
+        </div>
+
+        {/* HSN/SAC Tax Summary Table */}
+        <div className="border-t border-neutral-800 overflow-x-auto">
+          <table className="w-full border-collapse text-[9.5px]">
+            <thead>
+              <tr className="border-b border-neutral-800">
+                <th rowSpan={2} className="border-r border-neutral-800 px-2 py-1 text-center font-normal">
+                  HSN/SAC
+                </th>
+                <th rowSpan={2} className="border-r border-neutral-800 px-2 py-1 text-right font-normal">
+                  Taxable
+                  <br />
+                  Value
+                </th>
+                {isInterstate ? (
+                  <th colSpan={2} className="border-r border-b border-neutral-800 px-2 py-0.5 text-center font-normal">
+                    Integrated Tax
+                  </th>
+                ) : (
+                  <>
+                    <th colSpan={2} className="border-r border-b border-neutral-800 px-2 py-0.5 text-center font-normal">
+                      CGST
+                    </th>
+                    <th colSpan={2} className="border-r border-b border-neutral-800 px-2 py-0.5 text-center font-normal">
+                      SGST/UTGST
+                    </th>
+                  </>
+                )}
+                <th rowSpan={2} className="px-2 py-1 text-right font-normal">
+                  Total
+                  <br />
+                  Tax Amount
+                </th>
+              </tr>
+              <tr className="border-b border-neutral-800">
+                {isInterstate ? (
+                  <>
+                    <th className="border-r border-neutral-800 px-1.5 py-0.5 text-center font-normal">
+                      Rate
+                    </th>
+                    <th className="border-r border-neutral-800 px-1.5 py-0.5 text-right font-normal">
+                      Amount
+                    </th>
+                  </>
+                ) : (
+                  <>
+                    <th className="border-r border-neutral-800 px-1.5 py-0.5 text-center font-normal">
+                      Rate
+                    </th>
+                    <th className="border-r border-neutral-800 px-1.5 py-0.5 text-right font-normal">
+                      Amount
+                    </th>
+                    <th className="border-r border-neutral-800 px-1.5 py-0.5 text-center font-normal">
+                      Rate
+                    </th>
+                    <th className="border-r border-neutral-800 px-1.5 py-0.5 text-right font-normal">
+                      Amount
+                    </th>
+                  </>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {hsnGroups.map((grp) => (
+                <tr key={grp.hsn} className="border-b border-neutral-300">
+                  <td className="border-r border-neutral-800 px-2 py-0.5">{grp.hsn}</td>
+                  <td className="border-r border-neutral-800 px-2 py-0.5 text-right">
+                    {formatNum(grp.taxableValue)}
                   </td>
                   {isInterstate ? (
                     <>
-                      <td className="border-r border-neutral-800 px-1 py-1 text-right font-mono">
-                        {formatNum(item.gstRate)}
+                      <td className="border-r border-neutral-800 px-1.5 py-0.5 text-right">
+                        {grp.igstRate}%
                       </td>
-                      <td className="border-r border-neutral-800 px-1 py-1 text-right font-mono">
-                        {formatNum(item.igst)}
+                      <td className="border-r border-neutral-800 px-1.5 py-0.5 text-right">
+                        {formatNum(grp.igstAmt)}
                       </td>
                     </>
                   ) : (
                     <>
-                      <td className="border-r border-neutral-800 px-1 py-1 text-right font-mono">
-                        {formatNum(halfRate)}
+                      <td className="border-r border-neutral-800 px-1.5 py-0.5 text-right">
+                        {grp.cgstRate}%
                       </td>
-                      <td className="border-r border-neutral-800 px-1 py-1 text-right font-mono">
-                        {formatNum(item.cgst)}
+                      <td className="border-r border-neutral-800 px-1.5 py-0.5 text-right">
+                        {formatNum(grp.cgstAmt)}
                       </td>
-                      <td className="border-r border-neutral-800 px-1 py-1 text-right font-mono">
-                        {formatNum(halfRate)}
+                      <td className="border-r border-neutral-800 px-1.5 py-0.5 text-right">
+                        {grp.sgstRate}%
                       </td>
-                      <td className="border-r border-neutral-800 px-1 py-1 text-right font-mono">
-                        {formatNum(item.sgst)}
+                      <td className="border-r border-neutral-800 px-1.5 py-0.5 text-right">
+                        {formatNum(grp.sgstAmt)}
                       </td>
                     </>
                   )}
-                  <td className="border-r border-neutral-800 px-1 py-1 text-right font-mono">
-                    {formatNum(item.gstRate)}
-                  </td>
-                  <td className="px-1.5 py-1 text-right font-mono font-semibold text-neutral-950">
-                    {formatNum(item.total)}
-                  </td>
+                  <td className="px-2 py-0.5 text-right">{formatNum(grp.totalTax)}</td>
                 </tr>
-              );
-            })}
-          </tbody>
-          <tfoot>
-            <tr className="border-t border-neutral-800 bg-neutral-50 font-bold text-neutral-950">
-              <td colSpan={3} className="border-r border-neutral-800 px-2 py-1">
-                Total
-              </td>
-              <td className="border-r border-neutral-800 px-1.5 py-1 text-right font-mono">
-                {formatNum(totalQty)}
-              </td>
-              <td className="border-r border-neutral-800 px-1.5 py-1"></td>
-              <td className="border-r border-neutral-800 px-1.5 py-1"></td>
-              <td className="border-r border-neutral-800 px-1.5 py-1 text-right font-mono">
-                {formatNum(totalGross)}
-              </td>
-              <td className="border-r border-neutral-800 px-1.5 py-1 text-right font-mono">
-                {formatNum(calculations.itemDiscounts)}
-              </td>
-              <td className="border-r border-neutral-800 px-1.5 py-1 text-right font-mono">
-                {formatNum(calculations.taxableAmount)}
-              </td>
-              {isInterstate ? (
-                <>
-                  <td className="border-r border-neutral-800 px-1 py-1"></td>
-                  <td className="border-r border-neutral-800 px-1 py-1 text-right font-mono">
-                    {formatNum(calculations.totalIgst)}
-                  </td>
-                </>
-              ) : (
-                <>
-                  <td className="border-r border-neutral-800 px-1 py-1"></td>
-                  <td className="border-r border-neutral-800 px-1 py-1 text-right font-mono">
-                    {formatNum(calculations.totalCgst)}
-                  </td>
-                  <td className="border-r border-neutral-800 px-1 py-1"></td>
-                  <td className="border-r border-neutral-800 px-1 py-1 text-right font-mono">
-                    {formatNum(calculations.totalSgst)}
-                  </td>
-                </>
-              )}
-              <td className="border-r border-neutral-800 px-1 py-1"></td>
-              <td className="px-1.5 py-1 text-right font-mono">
-                {formatNum(calculations.rawTotal)}
-              </td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="border-t border-neutral-800 font-bold text-neutral-950">
+                <td className="border-r border-neutral-800 px-2 py-0.5 text-right">Total</td>
+                <td className="border-r border-neutral-800 px-2 py-0.5 text-right">
+                  {formatNum(calculations.taxableAmount)}
+                </td>
+                {isInterstate ? (
+                  <>
+                    <td className="border-r border-neutral-800 px-1.5 py-0.5"></td>
+                    <td className="border-r border-neutral-800 px-1.5 py-0.5 text-right">
+                      {formatNum(calculations.totalIgst)}
+                    </td>
+                  </>
+                ) : (
+                  <>
+                    <td className="border-r border-neutral-800 px-1.5 py-0.5"></td>
+                    <td className="border-r border-neutral-800 px-1.5 py-0.5 text-right">
+                      {formatNum(calculations.totalCgst)}
+                    </td>
+                    <td className="border-r border-neutral-800 px-1.5 py-0.5"></td>
+                    <td className="border-r border-neutral-800 px-1.5 py-0.5 text-right">
+                      {formatNum(calculations.totalSgst)}
+                    </td>
+                  </>
+                )}
+                <td className="px-2 py-0.5 text-right">{formatNum(totalTaxAmount)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
 
-      {/* Invoice Value & Amount Payable (In Figure & In Words) */}
-      <div className="border-x border-b border-neutral-800 text-[10px]">
-        <div className="grid grid-cols-12 bg-neutral-100 border-b border-neutral-800 font-bold text-neutral-900">
-          <div className="col-span-3 border-r border-neutral-800 px-2 py-1"></div>
-          <div className="col-span-2 border-r border-neutral-800 px-2 py-1 text-right">
-            In Figure (INR)
-          </div>
-          <div className="col-span-7 px-2 py-1 text-center">In Words</div>
+        {/* Tax Amount (in words) */}
+        <div className="border-t border-neutral-800 px-2 py-1 text-[10px]">
+          <span className="text-neutral-800">Tax Amount (in words) : </span>
+          <span className="font-bold text-neutral-950">{taxWords}</span>
         </div>
-        <div className="grid grid-cols-12 border-b border-neutral-300">
-          <div className="col-span-3 border-r border-neutral-800 px-2 py-1 font-semibold">
-            Total Invoice Value
-          </div>
-          <div className="col-span-2 border-r border-neutral-800 px-2 py-1 text-right font-mono font-semibold">
-            {formatNum(calculations.rawTotal)}
-          </div>
-          <div className="col-span-7 px-2 py-1">{invoiceWords}</div>
-        </div>
-        <div className="grid grid-cols-12 border-b border-neutral-300">
-          <div className="col-span-3 border-r border-neutral-800 px-2 py-1">
-            Rounded off
-          </div>
-          <div className="col-span-2 border-r border-neutral-800 px-2 py-1 text-right font-mono">
-            {calculations.roundOff.toFixed(2)}
-          </div>
-          <div className="col-span-7 px-2 py-1">{roundOffWords}</div>
-        </div>
-        <div className="grid grid-cols-12 bg-neutral-50 font-bold text-neutral-950">
-          <div className="col-span-3 border-r border-neutral-800 px-2 py-1.5">
-            Amount Payable
-          </div>
-          <div className="col-span-2 border-r border-neutral-800 px-2 py-1.5 text-right font-mono">
-            {formatNum(calculations.grandTotal)}
-          </div>
-          <div className="col-span-7 px-2 py-1.5">{payableWords}</div>
-        </div>
-      </div>
 
-      {/* Reverse Charge & Bank Remittance */}
-      <div className="border-x border-b border-neutral-800 px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px] bg-neutral-50">
-        <div>
-          <span className="font-semibold">Amount of Tax subject to Reverse charges: </span>
-          <span className="font-mono font-bold">
-            [{metadata.reverseCharge ? 'YES' : 'NO'}]
-          </span>
-        </div>
-        {(business.bankName || business.accountNumber || business.ifscCode) && (
-          <div className="font-mono text-[9.5px] text-neutral-800">
-            Bank: <strong>{business.bankName}</strong> · A/C:{' '}
-            <strong>{business.accountNumber}</strong> · IFSC:{' '}
-            <strong>{business.ifscCode}</strong>
-            {business.upiId ? ` · UPI: ${business.upiId}` : ''}
-          </div>
-        )}
-      </div>
-
-      {/* Receiver Sign-off & Authorised Signatory */}
-      <div className="border-x border-b border-neutral-800 grid grid-cols-2 divide-x divide-neutral-800 text-[10px]">
-        <div className="p-2.5 flex flex-col justify-between min-h-[95px]">
-          <div>
-            <div className="font-semibold">
-              Received the above mentioned goods in good condition
+        {/* Declaration & Company's Bank Details */}
+        <div className="border-t border-neutral-800 grid grid-cols-12 text-[9.5px]">
+          <div className="col-span-6 p-2 flex flex-col justify-end">
+            <div className="underline text-neutral-800 mb-0.5">Declaration</div>
+            <div className="text-neutral-900">
+              We declare that this invoice shows the actual price of the goods described and that
+              all particulars are true and correct.
             </div>
-            <div className="text-neutral-600 mt-1">Date &amp; Time :</div>
           </div>
-          <div className="pt-4 font-semibold text-neutral-700">
-            Customer Signature &amp; Stamp
+          <div className="col-span-6 p-2 space-y-0.5">
+            <div className="text-neutral-800">Company&apos;s Bank Details</div>
+            <div className="grid grid-cols-12">
+              <span className="col-span-5 text-neutral-700">A/c Holder&apos;s Name</span>
+              <span className="col-span-7 font-bold">: {business.name || '—'}</span>
+            </div>
+            <div className="grid grid-cols-12">
+              <span className="col-span-5 text-neutral-700">Bank Name</span>
+              <span className="col-span-7 font-bold">: {business.bankName || '—'}</span>
+            </div>
+            <div className="grid grid-cols-12">
+              <span className="col-span-5 text-neutral-700">A/c No.</span>
+              <span className="col-span-7 font-bold">: {business.accountNumber || '—'}</span>
+            </div>
+            <div className="grid grid-cols-12">
+              <span className="col-span-5 text-neutral-700">Branch &amp; IFS Code</span>
+              <span className="col-span-7 font-bold">
+                : {[business.branch, business.ifscCode].filter(Boolean).join(' & ') || '—'}
+              </span>
+            </div>
+            {business.upiId && (
+              <div className="grid grid-cols-12">
+                <span className="col-span-5 text-neutral-700">UPI ID</span>
+                <span className="col-span-7 font-bold">: {business.upiId}</span>
+              </div>
+            )}
           </div>
         </div>
-        <div className="p-2.5 flex flex-col justify-between items-end min-h-[95px] text-right">
-          <div className="font-bold uppercase text-neutral-950">
-            For {business.name || 'ORGANIZATION NAME'}
+
+        {/* Signature Row */}
+        <div className="border-t border-neutral-800 grid grid-cols-2 divide-x divide-neutral-800 text-[9.5px]">
+          <div className="p-2 min-h-[58px] flex flex-col justify-start">
+            <div>Customer&apos;s Seal and Signature</div>
           </div>
-          <div className="pt-4">
-            <div className="font-semibold text-neutral-900">
-              {data.authorizedSignatory || 'Authorised Signatory'}
+          <div className="p-2 min-h-[58px] flex flex-col justify-between items-end text-right">
+            <div className="font-bold text-neutral-950">
+              for {business.name || 'ORGANIZATION NAME'}
             </div>
-            <div className="text-[9px] text-neutral-500">(Authorised Signatory)</div>
+            <div>Authorised Signatory</div>
           </div>
         </div>
       </div>
 
-      {/* Declaration & Footer */}
-      <div className="border-x border-b border-neutral-800 px-2.5 py-1.5 text-[9px] text-neutral-700 space-y-0.5">
-        <div className="flex justify-between gap-2">
-          <span>
-            <strong>Declaration:</strong> We hereby certify that the invoice shows the actual price of
-            the goods/services described and that all particulars are true and correct.
-          </span>
-          <span className="font-bold shrink-0">E.&amp;O.E.</span>
-        </div>
-        {data.notes && <div>Notes: {data.notes}</div>}
-        <div className="pt-1 border-t border-neutral-300 flex flex-wrap justify-between gap-2 text-neutral-600 font-mono">
-          <span>
-            {[business.address, business.city, business.state, business.pincode]
-              .filter(Boolean)
-              .join(', ')}
-          </span>
-          <span>
-            {business.phone ? `Ph: ${business.phone}` : ''}{' '}
-            {business.email ? `• Email: ${business.email}` : ''}
-          </span>
-        </div>
+      {/* Computer Generated Footer */}
+      <div className="text-center text-[9.5px] text-neutral-800 pt-1.5">
+        This is a Computer Generated Invoice
       </div>
     </div>
   );

@@ -300,45 +300,59 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
       };
     });
 
+    const apiInv = invoicesState.items.find((item) => item.id === inv.id);
+    const apiCust = apiInv?.customer;
+    const addrSnap =
+      apiInv?.customerAddressSnapshot && typeof apiInv.customerAddressSnapshot === 'object'
+        ? (apiInv.customerAddressSnapshot as Record<string, string | undefined>)
+        : undefined;
+    const resolvedAddress =
+      cust?.address ||
+      apiCust?.address ||
+      (typeof apiInv?.customerAddressSnapshot === 'string'
+        ? apiInv.customerAddressSnapshot
+        : [addrSnap?.address, addrSnap?.street, addrSnap?.line1].filter(Boolean).join(', ')) ||
+      '';
+
     return {
       templateId: drawerTemplateId,
       business: {
-        name: currentOrg?.name || 'ACME INDUSTRIES PVT LTD',
+        name: currentOrg?.name || '',
         tradeName: currentOrg?.tradeName || '',
-        gstin: currentOrg?.gstin || '27AABCA1234F1Z5',
-        pan: currentOrg?.pan || 'AABCA1234F',
-        address: currentOrg?.address || 'Plot 42, MIDC Industrial Area',
-        city: currentOrg?.city || 'Mumbai',
-        state: currentOrg?.state || 'Maharashtra (27)',
-        pincode: currentOrg?.pincode || '400093',
-        email: currentOrg?.email || 'billing@acmeindustries.in',
-        phone: currentOrg?.phone || '+91 22 4589 0000',
-        bankName: currentOrg?.bankName || 'HDFC Bank Ltd',
-        accountNumber: currentOrg?.accountNumber || '50200012345678',
-        ifscCode: currentOrg?.ifscCode || 'HDFC0000060',
-        branch: currentOrg?.branch || 'MIDC Andheri East',
-        upiId: currentOrg?.upiId || 'acme@hdfcbank',
+        gstin: currentOrg?.gstin || '',
+        pan: currentOrg?.pan || '',
+        address: currentOrg?.address || '',
+        city: currentOrg?.city || '',
+        state: currentOrg?.state || '',
+        pincode: currentOrg?.pincode || '',
+        email: currentOrg?.email || '',
+        phone: currentOrg?.phone || '',
+        bankName: currentOrg?.bankName || '',
+        accountNumber: currentOrg?.accountNumber || '',
+        ifscCode: currentOrg?.ifscCode || '',
+        branch: currentOrg?.branch || '',
+        upiId: currentOrg?.upiId || '',
       },
       customer: {
         id: inv.customerId,
-        name: inv.customerName,
+        name: inv.customerName || apiCust?.name || cust?.name || '',
         tradeName: cust?.tradeName || '',
-        gstin: inv.customerGstin || cust?.gstin || 'UNREGISTERED',
+        gstin: inv.customerGstin || apiCust?.gstin || cust?.gstin || 'UNREGISTERED',
         pan: cust?.pan || '',
-        billingAddress: cust?.address || 'Corporate Park, Industrial Estate',
-        shippingAddress: cust?.address || 'Corporate Park, Industrial Estate',
-        city: cust?.city || 'Mumbai',
-        state: cust?.state || inv.placeOfSupply || 'Maharashtra (27)',
-        pincode: '',
-        email: cust?.email || '',
-        phone: cust?.phone || '',
-        placeOfSupply: inv.placeOfSupply || cust?.state || 'Maharashtra (27)',
+        billingAddress: resolvedAddress,
+        shippingAddress: resolvedAddress,
+        city: cust?.city || addrSnap?.city || '',
+        state: cust?.state || apiCust?.state || inv.placeOfSupply || '',
+        pincode: addrSnap?.pincode || '',
+        email: cust?.email || apiCust?.email || '',
+        phone: cust?.phone || apiCust?.phone || '',
+        placeOfSupply: inv.placeOfSupply || cust?.state || apiCust?.state || '',
       },
       metadata: {
         invoiceNumber: inv.invoiceNumber,
         invoiceDate: inv.date,
         dueDate: inv.dueDate,
-        poNumber: 'PO-' + (inv.invoiceNumber.replace(/\D/g, '') || '901'),
+        poNumber: '',
         paymentTerms: inv.paymentTerms || 'Net 30 Days',
         reverseCharge: !!inv.reverseCharge,
         isInterstate,
@@ -346,12 +360,10 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
       items: invoiceItems,
       additionalDiscount: 0,
       shippingCharges: 0,
-      notes: inv.notes || 'Thank you for your business.',
-      termsAndConditions:
-        inv.termsAndConditions ||
-        '1. Payment within 30 days of invoice date.\n2. Interest @ 18% p.a. on overdue payments.\n3. Subject to Mumbai Jurisdiction.',
-      authorizedSignatory: currentUser?.name || 'Authorized Signatory',
-      signatoryTitle: 'Authorized Signatory / Finance Director',
+      notes: inv.notes || '',
+      termsAndConditions: inv.termsAndConditions || '',
+      authorizedSignatory: currentUser?.name || 'Authorised Signatory',
+      signatoryTitle: 'Authorised Signatory',
     };
   };
 
