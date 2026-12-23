@@ -422,21 +422,18 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
               {/* Bill-level Discount row if non-zero */}
               {calculations.additionalDiscount > 0 && (
                 <tr>
-                  <td className="border-r border-neutral-800 px-1.5 py-0.5"></td>
-                  <td className="border-r border-neutral-800 px-2 py-0.5">
-                    <div className="flex justify-between">
-                      <span className="italic">Less :</span>
-                      <span className="font-bold italic">Discount</span>
-                    </div>
+                  <td className="border-r border-neutral-800 px-1 py-0.5"></td>
+                  <td className="border-r border-neutral-800 px-1.5 py-0.5 text-right font-bold italic">
+                    Less : Discount
                   </td>
-                  <td className="border-r border-neutral-800 px-1.5 py-0.5"></td>
-                  <td className="border-r border-neutral-800 px-1.5 py-0.5"></td>
-                  <td className="border-r border-neutral-800 px-1.5 py-0.5"></td>
-                  <td className="border-r border-neutral-800 px-1.5 py-0.5"></td>
-                  <td className="border-r border-neutral-800 px-1.5 py-0.5"></td>
-                  <td className="px-2 py-0.5 text-right font-bold text-red-700">
+                  <td className="border-r border-neutral-800 px-1 py-0.5"></td>
+                  <td className="border-r border-neutral-800 px-1 py-0.5"></td>
+                  <td className="border-r border-neutral-800 px-1 py-0.5"></td>
+                  <td className="border-r border-neutral-800 px-1 py-0.5"></td>
+                  <td className="border-r border-neutral-800 px-1 py-0.5 text-right font-bold text-red-700">
                     (-){formatNum(calculations.additionalDiscount)}
                   </td>
+                  <td className="px-1.5 py-0.5"></td>
                 </tr>
               )}
 
@@ -477,8 +474,8 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
                 </td>
                 <td className="border-r border-neutral-800 px-1.5 py-1"></td>
                 <td className="border-r border-neutral-800 px-1.5 py-1"></td>
-                <td className="border-r border-neutral-800 px-1.5 py-1 text-right font-bold whitespace-nowrap">
-                  {formatNum(calculations.itemDiscounts)}
+                <td className="border-r border-neutral-800 px-1 py-1 text-right font-bold whitespace-nowrap">
+                  {formatNum(calculations.itemDiscounts + calculations.additionalDiscount)}
                 </td>
                 <td className="px-2 py-1 text-right font-bold text-[11px] whitespace-nowrap">
                   ₹ {formatNum(calculations.grandTotal)}
