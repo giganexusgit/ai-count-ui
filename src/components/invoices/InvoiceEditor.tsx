@@ -968,7 +968,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 text-xs">
-          <div className="md:col-span-6">
+          <div className="md:col-span-5">
             <label className="block font-semibold text-neutral-700 mb-1">
               Customer (Billed To) <span className="text-red-500">*</span>
             </label>
@@ -981,7 +981,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
             />
           </div>
 
-          <div className="md:col-span-2">
+          <div className="md:col-span-3">
             <label className="block font-semibold text-neutral-700 mb-1">Invoice #</label>
             <div className="relative">
               <input
