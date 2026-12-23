@@ -75,6 +75,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
   const { customers, currentOrg, currentUser } = useAccounting();
   const invoicesState = useAppSelector((state) => state.invoices);
   const paymentsState = useAppSelector((state) => state.payments);
+  const products = useAppSelector((state) => state.products.items);
 
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -276,30 +277,6 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
                 normalizeState(cust?.state || inv.placeOfSupply),
           );
 
-    const invoiceItems = inv.items.map((item: any, idx: number) => {
-      const qty = Number(item.quantity) || 1;
-      const rate = Number(item.unitPrice || item.rate) || 0;
-      const taxable = Number(item.taxableAmount || item.amount) || qty * rate;
-      const gstRate = Number(item.taxRate || item.gstRate) || 18;
-      const taxAmt = Number(item.taxAmount) || (taxable * gstRate) / 100;
-      return {
-        id: item.id || `item_${idx}`,
-        productId: item.productId,
-        description: item.description || 'Line Item',
-        hsn: item.hsnSac || item.hsn || '9987',
-        quantity: qty,
-        unit: item.unit || 'NOS',
-        rate,
-        discountPct: Number(item.discountPct) || 0,
-        gstRate,
-        amount: taxable,
-        cgst: isInterstate ? 0 : taxAmt / 2,
-        sgst: isInterstate ? 0 : taxAmt / 2,
-        igst: isInterstate ? taxAmt : 0,
-        total: taxable + taxAmt,
-      };
-    });
-
     const apiInv = invoicesState.items.find((item) => item.id === inv.id);
     const apiCust = apiInv?.customer;
     const addrSnap =
@@ -313,6 +290,35 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
         ? apiInv.customerAddressSnapshot
         : [addrSnap?.address, addrSnap?.street, addrSnap?.line1].filter(Boolean).join(', ')) ||
       '';
+
+    const invoiceItems = inv.items.map((item: any, idx: number) => {
+      const apiItem = apiInv?.items?.[idx];
+      const productId = item.productId || apiItem?.productId;
+      const qty = Number(item.quantity) || 1;
+      const rate = Number(item.unitPrice || item.rate) || 0;
+      const taxable = Number(item.taxableAmount || item.amount) || qty * rate;
+      const gstRate = Number(item.taxRate || item.gstRate) || 18;
+      const taxAmt = Number(item.taxAmount) || (taxable * gstRate) / 100;
+      const prod = productId
+        ? products.find((p) => p.id === productId)
+        : undefined;
+      return {
+        id: item.id || `item_${idx}`,
+        productId,
+        description: item.description || 'Line Item',
+        hsn: item.hsnSac || item.hsn || apiItem?.hsn || prod?.hsn || '',
+        quantity: qty,
+        unit: item.unit || prod?.unit || 'NOS',
+        rate,
+        discountPct: Number(item.discountPct) || 0,
+        gstRate,
+        amount: taxable,
+        cgst: isInterstate ? 0 : taxAmt / 2,
+        sgst: isInterstate ? 0 : taxAmt / 2,
+        igst: isInterstate ? taxAmt : 0,
+        total: taxable + taxAmt,
+      };
+    });
 
     return {
       templateId: drawerTemplateId,
@@ -358,7 +364,11 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
         isInterstate,
       },
       items: invoiceItems,
-      additionalDiscount: 0,
+      additionalDiscount:
+        Number((apiInv as any)?.additionalDiscount) ||
+        (inv.discount > 0 && invoiceItems.every((it) => !it.discountPct)
+          ? Number(inv.discount)
+          : 0),
       shippingCharges: 0,
       notes: inv.notes || '',
       termsAndConditions: inv.termsAndConditions || '',

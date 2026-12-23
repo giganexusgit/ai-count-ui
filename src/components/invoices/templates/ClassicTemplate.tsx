@@ -30,9 +30,11 @@ const formatInrWordsWithPaise = (amount: number): string => {
   const rounded = Math.round((Number(amount) || 0) * 100) / 100;
   const rupees = Math.floor(rounded);
   const paise = Math.round((rounded - rupees) * 100);
-  const rupeeWords = numberToWordsIndian(rupees);
+  const stripWrap = (text: string) =>
+    text.replace(/^INR\s+/i, '').replace(/\s+Only$/i, '').trim();
+  const rupeeWords = stripWrap(numberToWordsIndian(rupees));
   if (paise > 0) {
-    return `INR ${rupeeWords} and ${numberToWordsIndian(paise)} paise Only`;
+    return `INR ${rupeeWords} and ${stripWrap(numberToWordsIndian(paise))} paise Only`;
   }
   return `INR ${rupeeWords} Only`;
 };
@@ -44,7 +46,7 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
   const totalQty = items.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0);
   const primaryUnit = (items[0]?.unit || 'nos').toLowerCase();
 
-  const payableWords = `INR ${numberToWordsIndian(Math.round(calculations.grandTotal))} Only`;
+  const payableWords = numberToWordsIndian(Math.round(calculations.grandTotal));
   const totalTaxAmount = isInterstate
     ? calculations.totalIgst
     : calculations.totalCgst + calculations.totalSgst;
@@ -320,6 +322,9 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
                 <th className="border-r border-neutral-800 px-1.5 py-1 text-center font-normal whitespace-nowrap w-10">
                   per
                 </th>
+                <th className="border-r border-neutral-800 px-1.5 py-1 text-center font-normal whitespace-nowrap w-16">
+                  Disc.
+                </th>
                 <th className="px-2 py-1 text-center font-normal whitespace-nowrap w-24">
                   Amount
                 </th>
@@ -353,6 +358,11 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
                     <td className="border-r border-neutral-800 px-1.5 pt-1.5 pb-1 text-center whitespace-nowrap">
                       {unitLabel}
                     </td>
+                    <td className="border-r border-neutral-800 px-1.5 pt-1.5 pb-1 text-right whitespace-nowrap">
+                      {(Number(item.discountPct) || 0) > 0
+                        ? `${formatNum(((Number(item.quantity) || 0) * (Number(item.rate) || 0) * (Number(item.discountPct) || 0)) / 100)} (${Number(item.discountPct)}%)`
+                        : '0.00'}
+                    </td>
                     <td className="px-2 pt-1.5 pb-1 text-right font-bold whitespace-nowrap">
                       {formatNum(item.amount)}
                     </td>
@@ -372,6 +382,7 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
                     <td className="border-r border-neutral-800 px-1.5 pt-3"></td>
                     <td className="border-r border-neutral-800 px-1.5 pt-3"></td>
                     <td className="border-r border-neutral-800 px-1.5 pt-3"></td>
+                    <td className="border-r border-neutral-800 px-1.5 pt-3"></td>
                     <td className="px-2 pt-3 text-right font-bold">
                       {formatNum(calculations.totalCgst)}
                     </td>
@@ -381,6 +392,7 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
                     <td className="border-r border-neutral-800 px-2 py-0.5 text-right font-bold italic">
                       SGST
                     </td>
+                    <td className="border-r border-neutral-800 px-1.5 py-0.5"></td>
                     <td className="border-r border-neutral-800 px-1.5 py-0.5"></td>
                     <td className="border-r border-neutral-800 px-1.5 py-0.5"></td>
                     <td className="border-r border-neutral-800 px-1.5 py-0.5"></td>
@@ -400,8 +412,30 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
                   <td className="border-r border-neutral-800 px-1.5 pt-3 pb-0.5"></td>
                   <td className="border-r border-neutral-800 px-1.5 pt-3 pb-0.5"></td>
                   <td className="border-r border-neutral-800 px-1.5 pt-3 pb-0.5"></td>
+                  <td className="border-r border-neutral-800 px-1.5 pt-3 pb-0.5"></td>
                   <td className="px-2 pt-3 pb-0.5 text-right font-bold">
                     {formatNum(calculations.totalIgst)}
+                  </td>
+                </tr>
+              )}
+
+              {/* Bill-level Discount row if non-zero */}
+              {calculations.additionalDiscount > 0 && (
+                <tr>
+                  <td className="border-r border-neutral-800 px-1.5 py-0.5"></td>
+                  <td className="border-r border-neutral-800 px-2 py-0.5">
+                    <div className="flex justify-between">
+                      <span className="italic">Less :</span>
+                      <span className="font-bold italic">Discount</span>
+                    </div>
+                  </td>
+                  <td className="border-r border-neutral-800 px-1.5 py-0.5"></td>
+                  <td className="border-r border-neutral-800 px-1.5 py-0.5"></td>
+                  <td className="border-r border-neutral-800 px-1.5 py-0.5"></td>
+                  <td className="border-r border-neutral-800 px-1.5 py-0.5"></td>
+                  <td className="border-r border-neutral-800 px-1.5 py-0.5"></td>
+                  <td className="px-2 py-0.5 text-right font-bold text-red-700">
+                    (-){formatNum(calculations.additionalDiscount)}
                   </td>
                 </tr>
               )}
@@ -418,6 +452,7 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
                       <span className="font-bold italic">RO</span>
                     </div>
                   </td>
+                  <td className="border-r border-neutral-800 px-1.5 pb-2"></td>
                   <td className="border-r border-neutral-800 px-1.5 pb-2"></td>
                   <td className="border-r border-neutral-800 px-1.5 pb-2"></td>
                   <td className="border-r border-neutral-800 px-1.5 pb-2"></td>
@@ -442,6 +477,9 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
                 </td>
                 <td className="border-r border-neutral-800 px-1.5 py-1"></td>
                 <td className="border-r border-neutral-800 px-1.5 py-1"></td>
+                <td className="border-r border-neutral-800 px-1.5 py-1 text-right font-bold whitespace-nowrap">
+                  {formatNum(calculations.itemDiscounts)}
+                </td>
                 <td className="px-2 py-1 text-right font-bold text-[11px] whitespace-nowrap">
                   ₹ {formatNum(calculations.grandTotal)}
                 </td>

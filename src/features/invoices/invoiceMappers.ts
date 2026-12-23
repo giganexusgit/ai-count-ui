@@ -12,12 +12,13 @@ import type { InvoiceFormData as InvoiceEditorForm } from '../../components/invo
 const toUiInvoiceItem = (item: ApiInvoiceItem, isInterState: boolean): UiInvoiceItem => {
   const taxable = Number(item.lineTotal) - Number(item.taxAmount);
   const taxAmt = Number(item.taxAmount) || 0;
+  const prod = (item as any).product as { hsn?: string; unit?: string } | undefined;
   return {
     id: item.id,
     description: item.description,
-    hsn: item.hsn ?? '',
+    hsn: item.hsn || prod?.hsn || '',
     quantity: Number(item.quantity),
-    unit: 'NOS',
+    unit: (item as any).unit || prod?.unit || 'NOS',
     rate: Number(item.unitPrice),
     discountPct:
       Number(item.unitPrice) > 0
