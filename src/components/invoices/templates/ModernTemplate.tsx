@@ -210,7 +210,7 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, calculations }) 
               )}
               {calculations.additionalDiscount > 0 && (
                 <div className="flex justify-between text-emerald-700">
-                  <span>Special Discount</span>
+                  <span>Bill Discount</span>
                   <span>- {formatINR(calculations.additionalDiscount)}</span>
                 </div>
               )}

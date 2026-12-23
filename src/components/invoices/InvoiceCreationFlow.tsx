@@ -101,12 +101,13 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
         isInterstate: false,
       },
       additionalDiscount: 0,
+      additionalDiscountType: 'AMOUNT',
       shippingCharges: 0,
       items: [
         {
           id: '1',
           description: '',
-          hsn: '',
+          hsn: '40111010',
           quantity: 1,
           unit: 'Pieces',
           rate: 0,

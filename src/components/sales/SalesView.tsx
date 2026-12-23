@@ -369,6 +369,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
         (inv.discount > 0 && invoiceItems.every((it) => !it.discountPct)
           ? Number(inv.discount)
           : 0),
+      additionalDiscountType: 'AMOUNT',
       shippingCharges: 0,
       notes: inv.notes || '',
       termsAndConditions: inv.termsAndConditions || '',

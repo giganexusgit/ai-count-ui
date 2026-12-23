@@ -174,6 +174,12 @@ export const CorporateTemplate: React.FC<TemplateProps> = ({ data, calculations 
               <span>Gross Taxable Subtotal:</span>
               <span>{formatINR(calculations.taxableAmount)}</span>
             </div>
+            {calculations.additionalDiscount > 0 && (
+              <div className="flex justify-between text-emerald-700">
+                <span>Bill Discount:</span>
+                <span>- {formatINR(calculations.additionalDiscount)}</span>
+              </div>
+            )}
             {!isInterstate ? (
               <>
                 <div className="flex justify-between text-neutral-600">

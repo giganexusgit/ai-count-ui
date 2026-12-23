@@ -5,6 +5,7 @@ import type {
 } from '../../api/invoicesTypes';
 import type { Invoice as UiInvoice, InvoiceItem as UiInvoiceItem } from '../../types';
 import type { InvoiceFormData as InvoiceEditorForm } from '../../components/invoices/types';
+import { recalculateInvoice } from '../../components/invoices/mockInvoiceData';
 
 // The backend stores one tax pool per line (taxAmount) plus taxRate, not the
 // CGST/SGST/IGST split — that is derived at finalize time from GST config.
@@ -15,10 +16,18 @@ const toUiInvoiceItem = (item: ApiInvoiceItem, isInterState: boolean): UiInvoice
   const prod = (item as any).product as { hsn?: string; unit?: string } | undefined;
   return {
     id: item.id,
+    productId: item.productId,
+    productName: item.product?.name || item.description,
+    productCodeSnapshot: item.productCodeSnapshot ?? undefined,
+    materialCodeSnapshot: item.materialCodeSnapshot ?? undefined,
+    tyreSizeSnapshot: item.tyreSizeSnapshot ?? undefined,
+    patternSnapshot: item.patternSnapshot ?? undefined,
+    brandSnapshot: item.brandSnapshot ?? undefined,
+    priceSource: item.priceSource ?? undefined,
     description: item.description,
-    hsn: item.hsn || prod?.hsn || '',
+    hsn: item.hsn || item.product?.hsn || prod?.hsn || '',
     quantity: Number(item.quantity),
-    unit: (item as any).unit || prod?.unit || 'NOS',
+    unit: item.unit || prod?.unit || 'NOS',
     rate: Number(item.unitPrice),
     discountPct:
       Number(item.unitPrice) > 0
@@ -67,6 +76,7 @@ const toUiInvoice = (
     items: (inv.items ?? []).map((item) => toUiInvoiceItem(item, isInterState)),
     subtotal: Number(inv.grossSubtotal),
     discount: Number(inv.discountTotal),
+    additionalDiscount: Number(inv.additionalDiscount) || 0,
     taxableAmount: Number(inv.taxableAmount),
     cgst: isInterState ? 0 : halfTax,
     sgst: isInterState ? 0 : Math.round((taxTotal - halfTax) * 100) / 100,
@@ -110,14 +120,17 @@ export { toUiInvoice };
 export const toCreateInvoiceRequestFromForm = (
   formData: InvoiceEditorForm,
   customerId: string,
-): CreateInvoiceDto => ({
-  customerId,
-  invoiceNumber: formData.metadata.invoiceNumber?.trim() ?? '',
-  invoiceDate: formData.metadata.invoiceDate,
-  dueDate: formData.metadata.dueDate || undefined,
-  notes: formData.notes?.trim() ? formData.notes : undefined,
-  terms: formData.termsAndConditions?.trim() ? formData.termsAndConditions : undefined,
-  items: formData.items
+): CreateInvoiceDto => {
+  const billDiscount = recalculateInvoice(formData).additionalDiscount;
+  return {
+    customerId,
+    invoiceNumber: formData.metadata.invoiceNumber?.trim() ?? '',
+    invoiceDate: formData.metadata.invoiceDate,
+    dueDate: formData.metadata.dueDate || undefined,
+    notes: formData.notes?.trim() ? formData.notes : undefined,
+    terms: formData.termsAndConditions?.trim() ? formData.termsAndConditions : undefined,
+    ...(billDiscount > 0 ? { additionalDiscount: billDiscount } : { additionalDiscount: 0 }),
+    items: formData.items
     .filter((item) => item.description.trim() || item.productId)
     .map((item) => {
       const rate = Number(item.rate) || 0;
@@ -139,7 +152,8 @@ export const toCreateInvoiceRequestFromForm = (
         taxRate: Number(item.gstRate) || 0,
       };
     }),
-});
+  };
+};
 
 // Build the backend create payload from the UI invoice form. The backend
 // recomputes all totals server-side; only raw line data is sent. Discount is

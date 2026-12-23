@@ -98,22 +98,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
       group: 'System',
       items: [
         { label: 'Business Settings', route: '/settings/business', icon: Settings },
-        { label: 'Users & Roles', route: '/settings/users', icon: ShieldCheck },
         // { label: 'Audit Log', route: '/audit-log', icon: History },
       ],
     },
-    ...(((currentUser as { platformRole?: string } | null)?.platformRole &&
-      (currentUser as { platformRole?: string } | null)?.platformRole !== 'NONE')
-      ? [
-          {
-            group: 'Platform Administration',
-            items: [
-              { label: 'Organizations', route: '/admin/organizations', icon: Building2 },
-              { label: 'Users', route: '/admin/users', icon: Users },
-            ],
-          },
-        ]
-      : []),
   ];
 
   const handleNavClick = (route: string) => {
