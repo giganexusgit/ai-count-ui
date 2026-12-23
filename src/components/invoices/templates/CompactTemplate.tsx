@@ -41,8 +41,8 @@ export const CompactTemplate: React.FC<TemplateProps> = ({ data, calculations })
         <div className="border border-neutral-300 p-2 mb-2 grid grid-cols-2 gap-2 bg-neutral-50/50 text-[9.5px]">
           <div>
             <span className="text-[8px] text-neutral-400 uppercase font-bold block">BUYER / CONSIGNEE</span>
-            <div className="font-bold text-neutral-900">{customer.name}</div>
-            <div className="text-neutral-700 truncate">{customer.billingAddress}</div>
+            <div className="font-bold text-neutral-900 uppercase">{customer.name}</div>
+            <div className="text-neutral-700 break-words">{customer.billingAddress}</div>
             <div className="text-neutral-700">{customer.city}, {customer.state}</div>
             <div className="font-bold text-neutral-950 mt-0.5">GSTIN: {customer.gstin || 'UNREGISTERED'}</div>
           </div>

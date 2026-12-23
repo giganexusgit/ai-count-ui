@@ -15,7 +15,10 @@ import {
   ShieldCheck,
   FileText,
   ChevronDown,
+  Pencil,
+  Printer,
 } from 'lucide-react';
+import { printInvoiceDocument } from '../../utils/printInvoice';
 import { useAccounting } from '../../context/AccountingContext';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { TablePagination, paginateItems } from '../common/TablePagination';
@@ -58,7 +61,7 @@ const BILL_STATUS_TABS = ['All', 'DRAFT', 'FINALIZED', 'CANCELLED', 'PAID', 'PAR
 export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
   // Vendors still come from AccountingContext (which maps the vendors Redux
   // slice onto the legacy UI shape); they are real backend data, not mock.
-  const { vendors } = useAccounting();
+  const { vendors, currentOrg } = useAccounting();
   const dispatch = useAppDispatch();
   const vpState = useAppSelector((state) => state.vendorPayments);
   const accountsState = useAppSelector((state) => state.accounts);
@@ -268,9 +271,14 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
   };
 
   const handleDeleteDraft = (bill: PurchaseBill) => {
-    if (!window.confirm(`Delete draft ${bill.billNumber}? This cannot be undone.`)) return;
+    const msg =
+      bill.status === 'FINALIZED'
+        ? `Delete finalized purchase bill ${bill.billNumber}? Its journal entry, ITC, and stock will be reversed.`
+        : `Delete purchase bill ${bill.billNumber}? This cannot be undone.`;
+    if (!window.confirm(msg)) return;
     void runBillAction('Delete', async () => {
       await dispatch(deleteBill(bill.id)).unwrap();
+      syncInventoryAndProducts();
       setSelectedBillId(null);
     });
   };
@@ -283,12 +291,14 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
     );
   };
 
-  // New Purchase Bill form
+  // New / Edit Purchase Bill form
+  const [editingBillId, setEditingBillId] = useState<string | null>(null);
   const [billNumber, setBillNumber] = useState('');
   const [selectedVendorId, setSelectedVendorId] = useState(vendors[0]?.id || '');
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [dueDate, setDueDate] = useState('');
   const [taxableAmount, setTaxableAmount] = useState('');
+  const [billDiscountPct, setBillDiscountPct] = useState('0');
   const [gstRate, setGstRate] = useState('18');
   const [itcEligible, setItcEligible] = useState(true);
 
@@ -320,7 +330,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
 
   useEffect(() => {
     if (isRecordModalOpen && productsState.status === 'idle') {
-      dispatch(fetchProducts());
+      dispatch(fetchProducts({ force: true }));
     }
   }, [isRecordModalOpen, productsState.status, dispatch]);
 
@@ -341,11 +351,42 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
   useEffect(() => {
     if (!isRecordModalOpen) return;
     let cancelled = false;
-    const query = [selectedCatalogBrand, tyreSizeSearch.trim()].filter(Boolean).join(' ');
+    const term = tyreSizeSearch.trim();
+    const termLower = term.toLowerCase();
+
+    const filterLocalProducts = () =>
+      productsState.items
+        .filter((p) => {
+          const brand = (p.brandName || p.brand?.name || '').trim();
+          if (selectedCatalogBrand && brand.toLowerCase() !== selectedCatalogBrand.toLowerCase()) {
+            return false;
+          }
+          if (!termLower) return true;
+          const haystack = [
+            p.name,
+            p.sku,
+            p.tyreSize,
+            p.normalizedTyreSize,
+            p.manufacturerProductCode,
+            p.materialCode,
+            p.batteryCapacity,
+            p.pattern,
+            brand,
+          ]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase();
+          return haystack.includes(termLower);
+        })
+        .slice(0, 60);
+
+    // Populate immediately from loaded products so the dropdown is responsive
+    setCatalogSearchResults(filterLocalProducts());
+
     const timer = setTimeout(async () => {
       setCatalogSearching(true);
       try {
-        const res = await productsApi.search(query, 60);
+        const res = await productsApi.search(term, 60, selectedCatalogBrand || undefined);
         if (!cancelled) {
           const filtered = selectedCatalogBrand
             ? res.data.filter(
@@ -354,11 +395,11 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                   selectedCatalogBrand.toLowerCase(),
               )
             : res.data;
-          setCatalogSearchResults(filtered);
+          setCatalogSearchResults(filtered.length > 0 ? filtered : filterLocalProducts());
         }
       } catch {
         if (!cancelled) {
-          setCatalogSearchResults([]);
+          setCatalogSearchResults(filterLocalProducts());
         }
       } finally {
         if (!cancelled) setCatalogSearching(false);
@@ -368,7 +409,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [isRecordModalOpen, selectedCatalogBrand, tyreSizeSearch]);
+  }, [isRecordModalOpen, selectedCatalogBrand, tyreSizeSearch, productsState.items]);
 
   const handleSelectCatalogProduct = async (productId: string) => {
     if (!productId) {
@@ -438,9 +479,64 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
   };
 
   const openBillModal = () => {
+    setEditingBillId(null);
     if (!selectedVendorId && vendors.length > 0) {
       setSelectedVendorId(vendors[0].id);
     }
+    setBillNumber('');
+    setDate(new Date().toISOString().slice(0, 10));
+    setDueDate('');
+    setTaxableAmount('');
+    setBillDiscountPct('0');
+    setGstRate('18');
+    setItcEligible(true);
+    setSelectedCatalogProduct(null);
+    setTyreSizeSearch('');
+    setBillQuantity('1');
+    setUnitExclusiveRate(null);
+    setSelectedProductHsn('');
+    setBillError('');
+    setBillSuccess('');
+    setIsRecordModalOpen(true);
+  };
+
+  const openEditBillModal = (bill: PurchaseBill) => {
+    setSelectedBillId(null);
+    setEditingBillId(bill.id);
+    setBillNumber(bill.vendorInvoiceNumber || '');
+    setSelectedVendorId(bill.vendorId || vendors[0]?.id || '');
+    setDate(bill.billDate ? bill.billDate.slice(0, 10) : new Date().toISOString().slice(0, 10));
+    setDueDate(bill.dueDate ? bill.dueDate.slice(0, 10) : '');
+    setItcEligible(bill.itcEligible !== false);
+
+    const firstItem = bill.items?.[0];
+    if (firstItem) {
+      const qty = Math.max(1, Number(firstItem.quantity) || 1);
+      const unitPrice = Number(firstItem.unitPrice) || 0;
+      const gross = Math.round(qty * unitPrice * 100) / 100;
+      const disc = Number(firstItem.discount) || 0;
+      const discPct = gross > 0 ? Math.round((disc / gross) * 10000) / 100 : 0;
+
+      setBillQuantity(String(qty));
+      setTaxableAmount(String(gross || Number(bill.grossSubtotal) || Number(bill.taxableAmount) || ''));
+      setBillDiscountPct(String(discPct));
+      setGstRate(String(Number(firstItem.taxRate) || 18));
+      setSelectedProductHsn(firstItem.hsn || '40111010');
+      setUnitExclusiveRate(unitPrice || null);
+      const matched = firstItem.productId
+        ? productsState.items.find((p) => p.id === firstItem.productId) || null
+        : null;
+      setSelectedCatalogProduct(matched);
+    } else {
+      setBillQuantity('1');
+      setTaxableAmount(String(Number(bill.grossSubtotal) || Number(bill.taxableAmount) || ''));
+      setBillDiscountPct('0');
+      setGstRate('18');
+      setSelectedProductHsn('40111010');
+      setUnitExclusiveRate(null);
+      setSelectedCatalogProduct(null);
+    }
+
     setBillError('');
     setBillSuccess('');
     setIsRecordModalOpen(true);
@@ -475,55 +571,88 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
       setBillError('Enter a taxable material cost greater than zero.');
       return;
     }
+    const discountPct = Math.max(0, parseFloat(billDiscountPct) || 0);
+    if (discountPct >= 100) {
+      setBillError('Discount percentage must be less than 100%.');
+      return;
+    }
+    const discountAmt = Math.round(taxable * (discountPct / 100) * 100) / 100;
     const rate = parseFloat(gstRate) || 0;
     const qty = Math.max(0.0001, parseFloat(billQuantity) || 1);
     const computedUnitPrice = Math.round((taxable / qty) * 100) / 100;
 
-    setBillBusy('create');
+    setBillBusy(editingBillId ? 'update' : 'create');
     setBillError('');
     try {
-      await dispatch(
-        createBill({
-          vendorId: selectedVendorId,
-          vendorInvoiceNumber: billNumber.trim() ? billNumber.trim() : undefined,
-          billDate: date,
-          dueDate: dueDate || undefined,
-          itcEligible,
-          items: [
-            {
-              ...(selectedCatalogProduct ? { productId: selectedCatalogProduct.id } : {}),
-              description: selectedCatalogProduct
-                ? selectedCatalogProduct.name
-                : 'Industrial Inward Material Purchase',
-              hsn: selectedProductHsn || '40111010',
-              quantity: qty,
-              unitPrice: computedUnitPrice,
-              taxRate: rate,
-              itcEligible,
-            },
-          ],
-        }),
-      ).unwrap();
+      const payload = {
+        vendorId: selectedVendorId,
+        vendorInvoiceNumber: billNumber.trim() ? billNumber.trim() : undefined,
+        billDate: date,
+        dueDate: dueDate || undefined,
+        itcEligible,
+        items: [
+          {
+            ...(selectedCatalogProduct ? { productId: selectedCatalogProduct.id } : {}),
+            description: selectedCatalogProduct
+              ? selectedCatalogProduct.name
+              : 'Industrial Inward Material Purchase',
+            hsn: selectedProductHsn || '40111010',
+            quantity: qty,
+            unitPrice: computedUnitPrice,
+            discount: discountAmt,
+            taxRate: rate,
+            itcEligible,
+          },
+        ],
+      };
+
+      if (editingBillId) {
+        await dispatch(updateBill({ id: editingBillId, payload })).unwrap();
+        syncInventoryAndProducts();
+        setBillSuccess('Purchase bill updated.');
+      } else {
+        await dispatch(createBill(payload)).unwrap();
+        setBillSuccess('Purchase bill saved as DRAFT.');
+      }
       setIsRecordModalOpen(false);
-      setBillSuccess('Purchase bill saved as DRAFT.');
+      setEditingBillId(null);
       setBillNumber('');
       setTaxableAmount('');
+      setBillDiscountPct('0');
       setSelectedCatalogProduct(null);
       setTyreSizeSearch('');
       setBillQuantity('1');
       setUnitExclusiveRate(null);
     } catch (err) {
-      setBillError(getApiErrorMessage(err, 'Failed to create the purchase bill.'));
+      setBillError(
+        getApiErrorMessage(
+          err,
+          editingBillId ? 'Failed to update the purchase bill.' : 'Failed to create the purchase bill.',
+        ),
+      );
     } finally {
       setBillBusy(null);
     }
   };
 
-  const totalPurchases = billsState.items.reduce((sum, b) => sum + Number(b.grandTotal), 0);
-  const totalItc = billsState.items.reduce((sum, b) => sum + Number(b.itcClaimedAmount), 0);
-  const openPayables = billsState.items
-    .filter((b) => b.status === 'FINALIZED')
+  const activeBills = billsState.items.filter((b) => b.status !== 'CANCELLED');
+  const totalPurchases = activeBills.reduce((sum, b) => sum + Number(b.grandTotal), 0);
+  const totalItc = activeBills.reduce((sum, b) => sum + Number(b.itcClaimedAmount), 0);
+  const itcEligibleCount = activeBills.filter((b) => Number(b.itcClaimedAmount) > 0).length;
+  const openPayablesBills = activeBills.filter(
+    (b) => b.status === 'FINALIZED' || b.status === 'PARTIALLY_PAID',
+  );
+  const openPayables = openPayablesBills.reduce((sum, b) => sum + Number(b.grandTotal), 0);
+  const postedVendorPayments = vpState.items.filter(
+    (vp) => vp.status === VendorPaymentStatus.POSTED,
+  );
+  const paidFromBills = activeBills
+    .filter((b) => b.status === 'PAID')
     .reduce((sum, b) => sum + Number(b.grandTotal), 0);
+  const totalSettledPayments =
+    postedVendorPayments.length > 0
+      ? postedVendorPayments.reduce((sum, vp) => sum + Number(vp.amount), 0)
+      : paidFromBills;
 
   const filteredBills = billsState.items.filter((b) => {
     if (statusFilter !== 'All' && b.status !== statusFilter) return false;
@@ -724,7 +853,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
             {formatINR(totalPurchases, false)}
           </div>
           <div className="mt-1 text-[10px] font-mono text-slate-500">
-            {billsState.items.length} inward bills registered
+            {activeBills.length} inward bills registered
           </div>
         </div>
 
@@ -736,7 +865,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
             {formatINR(totalItc, false)}
           </div>
           <div className="mt-1 text-[10px] font-mono text-emerald-700 font-semibold">
-            Eligible under Sec 16(2)
+            {itcEligibleCount} bills eligible under Sec 16(2)
           </div>
         </div>
 
@@ -748,19 +877,19 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
             {formatINR(openPayables, false)}
           </div>
           <div className="mt-1 text-[10px] font-mono text-slate-600">
-            Credit period active
+            {openPayablesBills.length} bills awaiting payment
           </div>
         </div>
 
         <div className="bg-white border border-slate-200 p-4 rounded-xs">
           <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-500">
-            GSTR-2B Matching
+            Paid &amp; Settled
           </div>
           <div className="text-xl font-bold font-mono text-emerald-700 mt-1.5">
-            100% Matched
+            {formatINR(totalSettledPayments, false)}
           </div>
           <div className="mt-1 text-[10px] font-mono text-slate-500">
-            No 2B discrepancy detected
+            {postedVendorPayments.length} vendor payments posted
           </div>
         </div>
       </div>
@@ -856,7 +985,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                   <th className="text-right w-32">Total Bill</th>
                   <th className="text-center w-28">ITC Status</th>
                   <th className="text-center w-24">Status</th>
-                  <th className="text-right w-16"></th>
+                  <th className="text-right w-24">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -924,18 +1053,39 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                           {b.status}
                         </span>
                       </td>
-                      <td className="text-right whitespace-nowrap">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedBillId(b.id);
-                            setBillError('');
-                            setBillSuccess('');
-                          }}
-                          className="p-1 text-slate-400 hover:text-slate-900"
-                        >
-                          <Eye size={14} />
-                        </button>
+                      <td className="text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                        <div className="inline-flex items-center gap-1">
+                          {b.status !== 'PAID' && b.status !== 'PARTIALLY_PAID' && (
+                            <button
+                              onClick={() => openEditBillModal(b)}
+                              className="p-1 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xs"
+                              title="Edit Purchase Bill"
+                            >
+                              <Pencil size={13} />
+                            </button>
+                          )}
+                          <button
+                            onClick={() => {
+                              setSelectedBillId(b.id);
+                              setBillError('');
+                              setBillSuccess('');
+                            }}
+                            className="p-1 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-xs"
+                            title="View / Print Purchase Bill"
+                          >
+                            <Eye size={13} />
+                          </button>
+                          {b.status !== 'PAID' && b.status !== 'PARTIALLY_PAID' && (
+                            <button
+                              onClick={() => handleDeleteDraft(b)}
+                              disabled={billBusy !== null}
+                              className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-50 rounded-xs"
+                              title="Delete Purchase Bill"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -1378,7 +1528,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                       <div className="max-h-56 overflow-y-auto divide-y divide-slate-100">
                         {catalogSearchResults.length === 0 ? (
                           <div className="px-3 py-4 text-center text-slate-500 text-xs">
-                            {catalogSearching ? 'Searching catalogue...' : 'No matching tyres found.'}
+                            {catalogSearching ? 'Searching catalogue...' : 'No matching products found.'}
                           </div>
                         ) : (
                           catalogSearchResults.map((p) => {
@@ -1503,10 +1653,10 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block font-medium text-slate-700 mb-1">
-                    Taxable Material Cost (INR ₹) *
+                    Material Cost (INR ₹) *
                   </label>
                   <input
                     type="number"
@@ -1514,6 +1664,22 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                     required
                     value={taxableAmount}
                     onChange={(e) => setTaxableAmount(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono focus:outline-none focus:border-slate-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Discount (%)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="99.99"
+                    step="any"
+                    value={billDiscountPct}
+                    onChange={(e) => setBillDiscountPct(e.target.value)}
+                    placeholder="0"
                     className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono focus:outline-none focus:border-slate-900"
                   />
                 </div>
@@ -1535,6 +1701,26 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                   </select>
                 </div>
               </div>
+
+              {(() => {
+                const gross = parseFloat(taxableAmount) || 0;
+                const discPct = Math.max(0, Math.min(100, parseFloat(billDiscountPct) || 0));
+                const discAmt = Math.round(gross * (discPct / 100) * 100) / 100;
+                const netTaxable = Math.max(0, Math.round((gross - discAmt) * 100) / 100);
+                const gstAmt = Math.round(netTaxable * ((parseFloat(gstRate) || 0) / 100) * 100) / 100;
+                const total = Math.round((netTaxable + gstAmt) * 100) / 100;
+                if (gross <= 0) return null;
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xs text-[11px] font-mono text-slate-700">
+                    {discAmt > 0 && (
+                      <span>Disc ({discPct}%): <strong className="text-red-700">-{formatINR(discAmt)}</strong></span>
+                    )}
+                    <span>Net Taxable: <strong>{formatINR(netTaxable)}</strong></span>
+                    <span>GST ({gstRate}%): <strong>{formatINR(gstAmt)}</strong></span>
+                    <span>Bill Total: <strong className="text-slate-950">{formatINR(total)}</strong></span>
+                  </div>
+                );
+              })()}
 
               <div className="flex items-center gap-2 p-3 bg-slate-50 border border-slate-200 rounded-xs">
                 <input
@@ -1568,13 +1754,13 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                   disabled={billBusy !== null}
                   className="px-5 py-2 bg-slate-950 disabled:opacity-50 text-white hover:bg-slate-800 rounded-xs font-semibold flex items-center gap-2"
                 >
-                  {billBusy === 'create' ? (
+                  {billBusy === 'create' || billBusy === 'update' ? (
                     <>
                       <Loader2 size={13} className="animate-spin" />
-                      <span>Saving Draft...</span>
+                      <span>{editingBillId ? 'Saving Changes...' : 'Saving Draft...'}</span>
                     </>
                   ) : (
-                    <span>Inward Bill to Ledger</span>
+                    <span>{editingBillId ? 'Update Purchase Bill' : 'Inward Bill to Ledger'}</span>
                   )}
                 </button>
               </div>
@@ -1583,93 +1769,293 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
         </div>
       )}
 
-      {/* Bill View Drawer */}
+      {/* Bill View Drawer — Professional Document View */}
       {selectedBill && (
         <div className="fixed inset-0 z-50 overflow-hidden">
           <div
-            className="absolute inset-0 bg-slate-950/40 backdrop-blur-2xs"
+            className="absolute inset-0 bg-neutral-950/40 backdrop-blur-2xs"
             onClick={() => setSelectedBillId(null)}
           />
           <div className="fixed inset-y-0 right-0 max-w-full flex pl-0 xs:pl-6 sm:pl-10">
-            <div className="w-screen max-w-md bg-white shadow-2xl border-l border-slate-200 flex flex-col">
-              <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900 font-mono uppercase">
-                    Purchase Bill • {selectedBill.billNumber}
-                  </h3>
-                  <p className="text-xs text-slate-500 font-mono">
-                    Inwarded on {formatDate(selectedBill.billDate)} • {selectedBill.status}
-                  </p>
-                </div>
-                <button
-                  onClick={() => setSelectedBillId(null)}
-                  className="p-1 rounded-xs hover:bg-slate-100 text-slate-400 hover:text-slate-700"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              <div className="p-6 flex-1 overflow-y-auto space-y-5 text-xs">
-                <div className="bg-slate-50 border border-slate-200 p-4 rounded-xs">
-                  <div className="text-[11px] text-slate-400 uppercase font-mono">
-                    Total Inward Bill Value
-                  </div>
-                  <div className="text-2xl font-bold font-mono text-slate-950 mt-1">
-                    {formatINR(Number(selectedBill.grandTotal))}
-                  </div>
-                  <div className="mt-1 text-slate-600 text-xs font-semibold">
-                    {vendorLabel(selectedBill)}
-                  </div>
+            <div className="w-screen max-w-4xl bg-neutral-100 shadow-2xl border-l border-neutral-200 flex flex-col">
+              {/* Top Drawer Header */}
+              <div className="px-5 py-3 border-b border-neutral-200 flex items-center justify-between bg-white">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-mono font-bold uppercase bg-neutral-900 text-white px-2 py-0.5 rounded-xs">
+                    PURCHASE BILL
+                  </span>
+                  <span className="font-mono font-bold text-neutral-900">
+                    {selectedBill.billNumber}
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 text-[10px] font-mono rounded-xs font-semibold ${billStatusBadgeClass(selectedBill.status)}`}
+                  >
+                    {selectedBill.status}
+                  </span>
                 </div>
 
-                <div className="space-y-2.5 font-mono text-xs">
-                  <div className="flex justify-between border-b border-slate-100 pb-1.5">
-                    <span className="text-slate-500 font-sans">Vendor GSTIN:</span>
-                    <span className="font-bold text-slate-900">{vendorGstinLabel(selectedBill) || '—'}</span>
-                  </div>
-                  <div className="flex justify-between border-b border-slate-100 pb-1.5">
-                    <span className="text-slate-500 font-sans">Taxable Base:</span>
-                    <span className="text-slate-900">{formatINR(Number(selectedBill.taxableAmount))}</span>
-                  </div>
-                  <div className="flex justify-between border-b border-slate-100 pb-1.5">
-                    <span className="text-slate-500 font-sans">CGST + SGST:</span>
-                    <span className="text-slate-900">{formatINR(Number(selectedBill.cgstAmount) + Number(selectedBill.sgstAmount))}</span>
-                  </div>
-                  <div className="flex justify-between border-b border-slate-100 pb-1.5">
-                    <span className="text-slate-500 font-sans">Payment Due Date:</span>
-                    <span className="text-slate-900">{selectedBill.dueDate ? formatDate(selectedBill.dueDate) : '—'}</span>
-                  </div>
-                  <div className="flex justify-between border-b border-slate-100 pb-1.5">
-                    <span className="text-slate-500 font-sans">ITC Eligibility:</span>
-                    <span className="font-bold text-emerald-700">
-                      {selectedBill.itcEligible ? 'Eligible for Tax Credit' : 'Ineligible'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Journal entry representation */}
-                <div className="mt-4 pt-4 border-t border-slate-200">
-                  <div className="text-[11px] font-bold uppercase font-mono text-slate-500 mb-2">
-                    Ledger Journal Entry
-                  </div>
-                  <div className="bg-slate-900 text-slate-200 p-3 rounded-xs font-mono text-[11px] space-y-1">
-                    <div className="flex justify-between">
-                      <span>Dr. Purchase Account</span>
-                      <span>{formatINR(Number(selectedBill.taxableAmount))}</span>
-                    </div>
-                    <div className="flex justify-between text-emerald-400">
-                      <span>Dr. Input Tax Credit (ITC) CGST/SGST</span>
-                      <span>{formatINR(Number(selectedBill.itcClaimedAmount))}</span>
-                    </div>
-                    <div className="flex justify-between text-slate-400 pl-4 border-t border-slate-800 pt-1">
-                      <span>Cr. {vendorLabel(selectedBill)} Ledger</span>
-                      <span>{formatINR(Number(selectedBill.grandTotal))}</span>
-                    </div>
-                  </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() =>
+                      printInvoiceDocument(
+                        '.printable-purchase-root',
+                        selectedBill.billNumber,
+                      )
+                    }
+                    className="p-1.5 text-neutral-700 hover:text-neutral-900 border border-neutral-300 hover:bg-neutral-50 rounded-xs flex items-center gap-1 text-xs font-mono"
+                  >
+                    <Printer size={13} />
+                    <span>Print</span>
+                  </button>
+                  <button
+                    onClick={() => setSelectedBillId(null)}
+                    className="p-1.5 rounded-xs text-neutral-400 hover:text-neutral-700"
+                  >
+                    <X size={18} />
+                  </button>
                 </div>
               </div>
 
-              <div className="p-4 border-t border-slate-200 bg-slate-50 space-y-2">
+              {/* Printable Purchase Voucher Body */}
+              <div className="p-4 sm:p-6 flex-1 overflow-y-auto space-y-4">
+                <div className="printable-invoice-root printable-purchase-root">
+                  <div className="invoice-document bg-white text-neutral-900 text-[10px] leading-snug p-5 sm:p-6 font-sans border border-neutral-300 shadow-xs w-full max-w-4xl mx-auto print:max-w-none print:w-full print:p-0 print:border-none print:shadow-none">
+                    {/* Header Banner */}
+                    <div className="flex items-center justify-between border-b border-neutral-800 pb-2.5 mb-2">
+                      <div>
+                        <div className="text-[10px] font-semibold text-neutral-600 uppercase">
+                          Inward Purchase Voucher
+                        </div>
+                        <div className="text-sm font-bold uppercase tracking-wider text-neutral-950">
+                          PURCHASE BILL &amp; ITC RECORD
+                        </div>
+                      </div>
+                      <div className="text-right font-mono">
+                        <div className="text-xs font-bold text-neutral-950">
+                          {selectedBill.billNumber}
+                        </div>
+                        <div className="text-[10px] text-neutral-600">
+                          Status: {selectedBill.status}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Metadata Grid */}
+                    <div className="border border-neutral-800 grid grid-cols-2 divide-x divide-neutral-800 text-[10px]">
+                      <div className="px-2.5 py-1.5 space-y-0.5">
+                        <div className="grid grid-cols-12 gap-1">
+                          <span className="col-span-5 text-neutral-700">Bill Number</span>
+                          <span className="col-span-7 font-mono font-bold">{selectedBill.billNumber}</span>
+                        </div>
+                        <div className="grid grid-cols-12 gap-1">
+                          <span className="col-span-5 text-neutral-700">Vendor Ref No.</span>
+                          <span className="col-span-7 font-mono">{selectedBill.vendorInvoiceNumber || '—'}</span>
+                        </div>
+                        <div className="grid grid-cols-12 gap-1">
+                          <span className="col-span-5 text-neutral-700">ITC Eligibility</span>
+                          <span className="col-span-7 font-semibold text-emerald-700">
+                            {selectedBill.itcEligible ? 'Eligible (Sec 16(2))' : 'Ineligible'}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="px-2.5 py-1.5 space-y-0.5">
+                        <div className="grid grid-cols-12 gap-1">
+                          <span className="col-span-5 text-neutral-700">Bill Date</span>
+                          <span className="col-span-7 font-mono">{formatDate(selectedBill.billDate)}</span>
+                        </div>
+                        <div className="grid grid-cols-12 gap-1">
+                          <span className="col-span-5 text-neutral-700">Payment Due Date</span>
+                          <span className="col-span-7 font-mono">
+                            {selectedBill.dueDate ? formatDate(selectedBill.dueDate) : '—'}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-12 gap-1">
+                          <span className="col-span-5 text-neutral-700">Supply Type</span>
+                          <span className="col-span-7">
+                            {selectedBill.isInterState ? 'Inter-State (IGST)' : 'Intra-State (CGST + SGST)'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Supplier & Buyer Schedule */}
+                    <div className="border-x border-b border-neutral-800 grid grid-cols-2 divide-x divide-neutral-800 text-[10px]">
+                      <div className="px-2.5 py-1.5 space-y-1">
+                        <div className="font-bold text-neutral-950 mb-0.5">
+                          Details of Supplier (Vendor)
+                        </div>
+                        <div className="grid grid-cols-12 gap-1">
+                          <span className="col-span-4 text-neutral-700">Name</span>
+                          <span className="col-span-8 font-semibold uppercase break-words">
+                            {vendorLabel(selectedBill)}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-12 gap-1">
+                          <span className="col-span-4 text-neutral-700">Address</span>
+                          <span className="col-span-8 break-words">
+                            {[
+                              selectedBill.vendor?.address,
+                              selectedBill.vendor?.city,
+                              selectedBill.vendor?.state,
+                            ]
+                              .filter(Boolean)
+                              .join(', ') || '—'}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-12 gap-1">
+                          <span className="col-span-4 text-neutral-700">GSTIN</span>
+                          <span className="col-span-8 font-mono">
+                            {vendorGstinLabel(selectedBill) || 'UNREGISTERED'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="px-2.5 py-1.5 space-y-1">
+                        <div className="font-bold text-neutral-950 mb-0.5">
+                          Details of Buyer (Billed To)
+                        </div>
+                        <div className="grid grid-cols-12 gap-1">
+                          <span className="col-span-4 text-neutral-700">Name</span>
+                          <span className="col-span-8 font-semibold uppercase break-words">
+                            {currentOrg?.name || '—'}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-12 gap-1">
+                          <span className="col-span-4 text-neutral-700">Address</span>
+                          <span className="col-span-8 break-words">
+                            {[
+                              currentOrg?.address,
+                              currentOrg?.city,
+                              currentOrg?.state,
+                              currentOrg?.pincode,
+                            ]
+                              .filter(Boolean)
+                              .join(', ') || '—'}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-12 gap-1">
+                          <span className="col-span-4 text-neutral-700">GSTIN</span>
+                          <span className="col-span-8 font-mono">
+                            {currentOrg?.gstin || '—'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Line Items Table */}
+                    <div className="border-x border-b border-neutral-800 overflow-x-auto">
+                      <table className="w-full border-collapse text-[9.5px]">
+                        <thead>
+                          <tr className="bg-neutral-100 border-b border-neutral-800 font-bold text-neutral-900">
+                            <th className="border-r border-neutral-800 px-1.5 py-1 text-center w-8">#</th>
+                            <th className="border-r border-neutral-800 px-2 py-1 text-left min-w-[160px]">Item &amp; Description</th>
+                            <th className="border-r border-neutral-800 px-1.5 py-1 text-center whitespace-nowrap">HSN</th>
+                            <th className="border-r border-neutral-800 px-1.5 py-1 text-right whitespace-nowrap">Qty</th>
+                            <th className="border-r border-neutral-800 px-1.5 py-1 text-right whitespace-nowrap">Rate</th>
+                            <th className="border-r border-neutral-800 px-1.5 py-1 text-right whitespace-nowrap">Disc.</th>
+                            <th className="border-r border-neutral-800 px-1.5 py-1 text-right whitespace-nowrap">Taxable</th>
+                            <th className="border-r border-neutral-800 px-1.5 py-1 text-right whitespace-nowrap">GST %</th>
+                            <th className="border-r border-neutral-800 px-1.5 py-1 text-right whitespace-nowrap">GST Amt</th>
+                            <th className="px-1.5 py-1 text-right whitespace-nowrap">Total</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-neutral-300">
+                          {(selectedBill.items || []).length === 0 ? (
+                            <tr>
+                              <td colSpan={10} className="px-3 py-4 text-center text-neutral-500 font-mono">
+                                No line items recorded.
+                              </td>
+                            </tr>
+                          ) : (
+                            (selectedBill.items || []).map((it, idx) => (
+                              <tr key={it.id || idx}>
+                                <td className="border-r border-neutral-800 px-1.5 py-1 text-center font-mono">{idx + 1}</td>
+                                <td className="border-r border-neutral-800 px-2 py-1 font-medium text-neutral-950">{it.description}</td>
+                                <td className="border-r border-neutral-800 px-1.5 py-1 text-center font-mono whitespace-nowrap">{it.hsn || '—'}</td>
+                                <td className="border-r border-neutral-800 px-1.5 py-1 text-right font-mono whitespace-nowrap">{Number(it.quantity).toFixed(2)}</td>
+                                <td className="border-r border-neutral-800 px-1.5 py-1 text-right font-mono whitespace-nowrap">{formatINR(Number(it.unitPrice), false)}</td>
+                                <td className="border-r border-neutral-800 px-1.5 py-1 text-right font-mono whitespace-nowrap">{formatINR(Number(it.discount || 0), false)}</td>
+                                <td className="border-r border-neutral-800 px-1.5 py-1 text-right font-mono whitespace-nowrap">{formatINR(Number(it.taxableAmount), false)}</td>
+                                <td className="border-r border-neutral-800 px-1.5 py-1 text-right font-mono whitespace-nowrap">{Number(it.taxRate).toFixed(0)}%</td>
+                                <td className="border-r border-neutral-800 px-1.5 py-1 text-right font-mono whitespace-nowrap">{formatINR(Number(it.taxAmount), false)}</td>
+                                <td className="px-1.5 py-1 text-right font-mono font-bold text-neutral-950 whitespace-nowrap">{formatINR(Number(it.lineTotal), false)}</td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Totals & Ledger Summary */}
+                    <div className="border-x border-b border-neutral-800 grid grid-cols-12 divide-x divide-neutral-800">
+                      <div className="col-span-7 p-2.5 space-y-1.5">
+                        <div className="text-[10px] font-bold uppercase text-neutral-700">
+                          Accounting Ledger Posting Preview
+                        </div>
+                        <div className="bg-neutral-900 text-neutral-100 p-2.5 rounded-xs font-mono text-[10px] space-y-1">
+                          <div className="flex justify-between">
+                            <span>Dr. Purchase Account</span>
+                            <span>{formatINR(Number(selectedBill.taxableAmount))}</span>
+                          </div>
+                          <div className="flex justify-between text-emerald-400">
+                            <span>Dr. Input Tax Credit (ITC)</span>
+                            <span>{formatINR(Number(selectedBill.itcClaimedAmount))}</span>
+                          </div>
+                          <div className="flex justify-between text-neutral-300 border-t border-neutral-700 pt-1">
+                            <span>Cr. {vendorLabel(selectedBill)}</span>
+                            <span>{formatINR(Number(selectedBill.grandTotal))}</span>
+                          </div>
+                        </div>
+                        {selectedBill.notes && (
+                          <div className="text-[10px] text-neutral-600 pt-1">
+                            <strong>Notes:</strong> {selectedBill.notes}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="col-span-5 p-2.5 space-y-1 font-mono text-[10px]">
+                        <div className="flex justify-between">
+                          <span className="font-sans text-neutral-600">Gross Subtotal</span>
+                          <span>{formatINR(Number(selectedBill.grossSubtotal))}</span>
+                        </div>
+                        {Number(selectedBill.discountTotal) > 0 && (
+                          <div className="flex justify-between text-red-700">
+                            <span className="font-sans">Discount</span>
+                            <span>-{formatINR(Number(selectedBill.discountTotal))}</span>
+                          </div>
+                        )}
+                        <div className="flex justify-between border-t border-neutral-200 pt-1 font-semibold">
+                          <span className="font-sans">Taxable Amount</span>
+                          <span>{formatINR(Number(selectedBill.taxableAmount))}</span>
+                        </div>
+                        {selectedBill.isInterState ? (
+                          <div className="flex justify-between">
+                            <span className="font-sans text-neutral-600">IGST</span>
+                            <span>{formatINR(Number(selectedBill.igstAmount))}</span>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="flex justify-between">
+                              <span className="font-sans text-neutral-600">CGST</span>
+                              <span>{formatINR(Number(selectedBill.cgstAmount))}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="font-sans text-neutral-600">SGST</span>
+                              <span>{formatINR(Number(selectedBill.sgstAmount))}</span>
+                            </div>
+                          </>
+                        )}
+                        <div className="flex justify-between border-t border-neutral-800 pt-1.5 text-xs font-bold text-neutral-950">
+                          <span className="font-sans">Grand Total</span>
+                          <span>{formatINR(Number(selectedBill.grandTotal))}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-4 border-t border-neutral-200 bg-white space-y-2">
                 {billError && (
                   <div className="bg-red-50 border border-red-200 text-red-800 rounded-xs px-3 py-2 text-xs flex items-center justify-between gap-2">
                     <span className="flex items-center gap-2"><AlertCircle size={13} />{billError}</span>
@@ -1708,16 +2094,21 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                           {billBusy === 'Update' ? <Loader2 size={13} className="animate-spin" /> : <FileText size={13} />}
                           <span>Edit Notes</span>
                         </button>
-                        <button
-                          onClick={() => handleDeleteDraft(selectedBill)}
-                          disabled={billBusy !== null}
-                          className="px-3 py-1.5 bg-white disabled:opacity-50 border border-red-300 text-red-700 hover:bg-red-50 text-xs font-semibold rounded-xs font-mono flex items-center gap-1.5"
-                          title="DELETE /bills/:id — only DRAFT bills can be deleted"
-                        >
-                          {billBusy === 'Delete' ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
-                          <span>Delete Draft</span>
-                        </button>
                       </>
+                    )}
+                    {selectedBill.status !== 'PAID' && selectedBill.status !== 'PARTIALLY_PAID' && (
+                      <button
+                        onClick={() => {
+                          setSelectedBillId(null);
+                          openEditBillModal(selectedBill);
+                        }}
+                        disabled={billBusy !== null}
+                        className="px-3 py-1.5 bg-white disabled:opacity-50 border border-slate-300 text-slate-800 hover:bg-slate-100 text-xs font-semibold rounded-xs font-mono flex items-center gap-1.5"
+                        title="Edit purchase bill details"
+                      >
+                        <Pencil size={13} />
+                        <span>Edit Bill</span>
+                      </button>
                     )}
                     {selectedBill.status === 'FINALIZED' && (
                       <button
@@ -1728,6 +2119,17 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                       >
                         {billBusy === 'Cancel' ? <Loader2 size={13} className="animate-spin" /> : <Ban size={13} />}
                         <span>Cancel Bill</span>
+                      </button>
+                    )}
+                    {selectedBill.status !== 'PAID' && selectedBill.status !== 'PARTIALLY_PAID' && (
+                      <button
+                        onClick={() => handleDeleteDraft(selectedBill)}
+                        disabled={billBusy !== null}
+                        className="px-3 py-1.5 bg-white disabled:opacity-50 border border-red-300 text-red-700 hover:bg-red-50 text-xs font-semibold rounded-xs font-mono flex items-center gap-1.5"
+                        title="Delete purchase bill"
+                      >
+                        {billBusy === 'Delete' ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                        <span>Delete</span>
                       </button>
                     )}
                     {selectedBill.status === 'CANCELLED' && (

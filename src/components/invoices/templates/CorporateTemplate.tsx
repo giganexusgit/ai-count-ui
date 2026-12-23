@@ -31,7 +31,7 @@ export const CorporateTemplate: React.FC<TemplateProps> = ({ data, calculations 
                 {business.tradeName || 'Enterprise Industrial Solutions & Heavy Engineering'}
               </div>
               <div className="text-[10px] text-neutral-500 font-mono mt-0.5">
-                GSTIN: <strong className="text-neutral-800">{business.gstin}</strong> â€¢ PAN: {business.pan}
+                GSTIN: <strong className="text-neutral-800">{business.gstin}</strong> • PAN: {business.pan}
               </div>
             </div>
           </div>
@@ -57,11 +57,11 @@ export const CorporateTemplate: React.FC<TemplateProps> = ({ data, calculations 
               Supplier & Registered Entity
             </div>
             <div className="text-neutral-700 space-y-1 text-xs">
-              <p className="font-bold text-neutral-900">{business.name}</p>
-              <p className="text-[11px]">{business.address}</p>
+              <p className="font-bold text-neutral-900 uppercase">{business.name}</p>
+              <p className="text-[11px] break-words">{business.address}</p>
               <p className="text-[11px]">{business.city}, {business.state} - {business.pincode}</p>
               <div className="pt-1 text-[10px] font-mono text-neutral-600">
-                Email: {business.email} â€¢ Tel: {business.phone}
+                Email: {business.email} • Tel: {business.phone}
               </div>
             </div>
           </div>
@@ -75,8 +75,8 @@ export const CorporateTemplate: React.FC<TemplateProps> = ({ data, calculations 
               </span>
             </div>
             <div className="text-neutral-700 space-y-1 text-xs">
-              <p className="font-bold text-neutral-950">{customer.name}</p>
-              <p className="text-[11px]">{customer.billingAddress}</p>
+              <p className="font-bold text-neutral-950 uppercase">{customer.name}</p>
+              <p className="text-[11px] break-words">{customer.billingAddress}</p>
               <p className="text-[11px]">{customer.city}, {customer.state} {customer.pincode ? `- ${customer.pincode}` : ''}</p>
               <div className="pt-1 text-[10.5px] font-mono font-semibold text-neutral-900 flex justify-between">
                 <span>GSTIN: {customer.gstin || 'UNREGISTERED'}</span>

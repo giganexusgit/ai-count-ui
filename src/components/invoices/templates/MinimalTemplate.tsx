@@ -37,11 +37,14 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, calculations })
             <div className="text-[9px] font-mono uppercase tracking-widest text-neutral-400 mb-2">
               From / Origin
             </div>
-            <div className="font-semibold text-neutral-900 mb-0.5">{business.name}</div>
+            <div className="font-semibold text-neutral-900 mb-0.5 uppercase">{business.name}</div>
             <div className="text-neutral-600 text-[11px] leading-snug space-y-0.5">
-              <p>{business.address}</p>
+              <p className="break-words">{business.address}</p>
               <p>{business.city}, {business.state} {business.pincode}</p>
-              <p className="font-mono text-[10px] pt-1 text-neutral-500">
+              <p className="font-mono text-[10px] pt-1 font-semibold text-neutral-900">
+                GSTIN: {business.gstin || '—'}
+              </p>
+              <p className="font-mono text-[10px] text-neutral-500">
                 PAN: {business.pan}
               </p>
             </div>
@@ -52,9 +55,9 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, calculations })
             <div className="text-[9px] font-mono uppercase tracking-widest text-neutral-400 mb-2">
               To / Recipient
             </div>
-            <div className="font-semibold text-neutral-900 mb-0.5">{customer.name}</div>
+            <div className="font-semibold text-neutral-900 mb-0.5 uppercase">{customer.name}</div>
             <div className="text-neutral-600 text-[11px] leading-snug space-y-0.5">
-              <p>{customer.billingAddress}</p>
+              <p className="break-words">{customer.billingAddress}</p>
               <p>{customer.city}, {customer.state} {customer.pincode}</p>
               <p className="font-mono text-[10px] pt-1 font-semibold text-neutral-900">
                 GSTIN: {customer.gstin || 'UNREGISTERED'}
