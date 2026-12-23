@@ -189,9 +189,7 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
   const handleGenerateInvoice = async () => {
     if (isSaving) return;
 
-    const customerId = formData.customer.id && apiCustomers.some((c) => c.id === formData.customer.id)
-      ? formData.customer.id
-      : '';
+    const customerId = formData.customer.id || '';
     if (!customerId) {
       setSaveError('Please select a customer before saving the invoice.');
       return;
@@ -425,7 +423,9 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
             ) : (
               <>
                 <FileCheck size={14} />
-                <span>Save Draft ({formatINR(calculations.grandTotal, false)})</span>
+                <span>
+                  {editingInvoiceId ? 'Update Invoice' : 'Save Draft'} ({formatINR(calculations.grandTotal, false)})
+                </span>
               </>
             )}
           </button>

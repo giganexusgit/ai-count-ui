@@ -259,8 +259,10 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
     }
     return true;
   });
-  const buildInvoiceFormData = (inv: Invoice): InvoiceFormData => {
+  const buildInvoiceFormData = (inv: Invoice, apiInvOverride?: ApiInvoice): InvoiceFormData => {
     const cust = customers.find((c) => c.id === inv.customerId);
+    const apiInv = apiInvOverride ?? invoicesState.items.find((item) => item.id === inv.id);
+    const apiCust = apiInv?.customer;
     const orgStateCode =
       (currentOrg?.gstin || '').trim().slice(0, 2) ||
       (currentOrg?.stateCode || '').trim();
@@ -277,8 +279,6 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
                 normalizeState(cust?.state || inv.placeOfSupply),
           );
 
-    const apiInv = invoicesState.items.find((item) => item.id === inv.id);
-    const apiCust = apiInv?.customer;
     const addrSnap =
       apiInv?.customerAddressSnapshot && typeof apiInv.customerAddressSnapshot === 'object'
         ? (apiInv.customerAddressSnapshot as Record<string, string | undefined>)
@@ -380,14 +380,21 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
 
   const handleOpenEditInvoice = async (inv: Invoice) => {
     setSelectedInvoiceId(null);
-    if (inv.items.length > 0) {
-      setEditingDraftData({ id: inv.id, formData: buildInvoiceFormData(inv) });
+    const cachedApiInv = invoicesState.items.find((item) => item.id === inv.id);
+    if (inv.items.length > 0 && cachedApiInv?.customer) {
+      setEditingDraftData({
+        id: inv.id,
+        formData: buildInvoiceFormData(inv, cachedApiInv),
+      });
       return;
     }
     try {
       const fullApiInv = await dispatch(fetchInvoiceById(inv.id)).unwrap();
       const fullInv = toUiInvoice(fullApiInv, currentOrg ?? undefined);
-      setEditingDraftData({ id: fullInv.id, formData: buildInvoiceFormData(fullInv) });
+      setEditingDraftData({
+        id: fullInv.id,
+        formData: buildInvoiceFormData(fullInv, fullApiInv),
+      });
     } catch (err) {
       setActionError(getApiErrorMessage(err, 'Failed to load invoice items for editing.'));
     }
