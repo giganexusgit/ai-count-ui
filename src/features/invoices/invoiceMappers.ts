@@ -123,6 +123,7 @@ export const toCreateInvoiceRequestFromForm = (
   const billDiscount = recalculateInvoice(formData).additionalDiscount;
   return {
     customerId,
+    invoiceNumber: formData.metadata.invoiceNumber?.trim() ?? '',
     invoiceDate: formData.metadata.invoiceDate,
     dueDate: formData.metadata.dueDate || undefined,
     notes: formData.notes?.trim() ? formData.notes : undefined,

@@ -94,6 +94,8 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
       },
       metadata: {
         ...INITIAL_MOCK_INVOICE.metadata,
+        invoiceNumber: '',
+        poNumber: '',
         invoiceDate: today,
         dueDate: due,
         isInterstate: false,
@@ -210,6 +212,13 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
         : await dispatch(createInvoice(payload)).unwrap();
 
       setEditingInvoiceId(saved.id);
+      setFormData((prev) => ({
+        ...prev,
+        metadata: {
+          ...prev.metadata,
+          invoiceNumber: saved.invoiceNumber,
+        },
+      }));
       setGeneratedInvoice({
         id: saved.id,
         invoiceNumber: saved.invoiceNumber,

@@ -983,12 +983,25 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
 
           <div className="md:col-span-2">
             <label className="block font-semibold text-neutral-700 mb-1">Invoice #</label>
-            <input
-              type="text"
-              value={formData.metadata.invoiceNumber}
-              onChange={(e) => updateMeta('invoiceNumber', e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-xs font-mono focus:outline-none focus:border-neutral-900"
-            />
+            <div className="relative">
+              <input
+                type="text"
+                value={formData.metadata.invoiceNumber}
+                onChange={(e) => updateMeta('invoiceNumber', e.target.value)}
+                placeholder="Auto (DRAFT)"
+                className="w-full px-3 py-2 pr-7 border border-neutral-300 rounded-xs font-mono focus:outline-none focus:border-neutral-900"
+              />
+              {formData.metadata.invoiceNumber && (
+                <button
+                  type="button"
+                  onClick={() => updateMeta('invoiceNumber', '')}
+                  title="Clear invoice number"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700"
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="md:col-span-2">
