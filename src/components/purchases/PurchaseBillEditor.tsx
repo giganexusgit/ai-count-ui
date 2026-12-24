@@ -44,6 +44,7 @@ export interface PurchaseLineItemForm {
   quantity: number;
   rate: number;
   discountAmt: number;
+  prcAmt: number;
   gstRate: number;
 }
 
@@ -438,6 +439,7 @@ export const PurchaseBillEditor: React.FC<PurchaseBillEditorProps> = ({
         quantity: Math.max(0.0001, Number(it.quantity) || 1),
         rate: Number(it.unitPrice) || 0,
         discountAmt: Number(it.discount) || 0,
+        prcAmt: 0,
         gstRate: Number(it.taxRate) ?? 18,
       }));
     }
@@ -450,6 +452,7 @@ export const PurchaseBillEditor: React.FC<PurchaseBillEditorProps> = ({
         quantity: 1,
         rate: 0,
         discountAmt: 0,
+        prcAmt: 0,
         gstRate: 18,
       },
     ];
@@ -554,6 +557,7 @@ export const PurchaseBillEditor: React.FC<PurchaseBillEditorProps> = ({
         quantity: 1,
         rate: 0,
         discountAmt: 0,
+        prcAmt: 0,
         gstRate: 18,
       },
     ]);
@@ -567,6 +571,7 @@ export const PurchaseBillEditor: React.FC<PurchaseBillEditorProps> = ({
   const totals = useMemo(() => {
     let grossSubtotal = 0;
     let totalDiscount = 0;
+    let totalPrc = 0;
     let taxableAmount = 0;
     let totalCgst = 0;
     let totalSgst = 0;
@@ -577,12 +582,14 @@ export const PurchaseBillEditor: React.FC<PurchaseBillEditorProps> = ({
       const rate = Math.max(0, Number(it.rate) || 0);
       const lineGross = qty * rate;
       const lineDisc = Math.min(lineGross, Math.max(0, Number(it.discountAmt) || 0));
-      const lineTaxable = Math.max(0, lineGross - lineDisc);
+      const linePrc = Math.max(0, Number(it.prcAmt) || 0);
+      const lineTaxable = Math.max(0, lineGross - lineDisc + linePrc);
       const gst = Number(it.gstRate) || 0;
       const taxAmt = (lineTaxable * gst) / 100;
 
       grossSubtotal += lineGross;
       totalDiscount += lineDisc;
+      totalPrc += linePrc;
       taxableAmount += lineTaxable;
 
       if (isInterState) {
@@ -616,6 +623,7 @@ export const PurchaseBillEditor: React.FC<PurchaseBillEditorProps> = ({
     return {
       grossSubtotal: Math.round(grossSubtotal * 100) / 100,
       totalDiscount: Math.round(totalDiscount * 100) / 100,
+      totalPrc: Math.round(totalPrc * 100) / 100,
       appliedBillDiscount,
       taxableAmount: scaledTaxable,
       totalCgst: scaledCgst,
@@ -658,7 +666,12 @@ export const PurchaseBillEditor: React.FC<PurchaseBillEditorProps> = ({
 
     // Distribute any combined bill-level discount proportionally across line items
     const lineNets = validItems.map((it) =>
-      Math.max(0, (Number(it.quantity) || 0) * (Number(it.rate) || 0) - (Number(it.discountAmt) || 0)),
+      Math.max(
+        0,
+        (Number(it.quantity) || 0) * (Number(it.rate) || 0) -
+          (Number(it.discountAmt) || 0) +
+          Math.max(0, Number(it.prcAmt) || 0),
+      ),
     );
     const totalLineNet = lineNets.reduce((sum, v) => sum + v, 0);
     const totalLineGrossWithTax = validItems.reduce((sum, it, idx) => {
@@ -697,12 +710,16 @@ export const PurchaseBillEditor: React.FC<PurchaseBillEditorProps> = ({
             remainingExtra = Math.max(0, remainingExtra - extraShare);
           }
         }
+        const qty = Number(it.quantity) || 1;
+        const linePrc = Math.max(0, Number(it.prcAmt) || 0);
+        const effectiveUnitPrice =
+          Math.round(((qty * (Number(it.rate) || 0) + linePrc) / qty) * 100) / 100;
         return {
           ...(it.productId ? { productId: it.productId } : {}),
           description: (it.description.trim() || it.productName || 'Purchase Item').trim(),
           hsn: it.hsn.trim() || '40111010',
-          quantity: Number(it.quantity) || 1,
-          unitPrice: Math.round((Number(it.rate) || 0) * 100) / 100,
+          quantity: qty,
+          unitPrice: effectiveUnitPrice,
           discount: Math.round((baseDisc + extraShare) * 100) / 100,
           taxRate: Number(it.gstRate) || 0,
           itcEligible,
@@ -979,6 +996,7 @@ export const PurchaseBillEditor: React.FC<PurchaseBillEditorProps> = ({
                     <th className="py-2 pr-2 w-24">Unit</th>
                     <th className="py-2 pr-2 w-24 text-right">Rate (₹)</th>
                     <th className="py-2 pr-2 w-24 text-right">Disc (₹)</th>
+                    <th className="py-2 pr-2 w-24 text-right">PRC (₹)</th>
                     <th className="py-2 pr-2 w-20">GST %</th>
                     <th className="py-2 pr-2 w-24 text-right">Amount</th>
                     <th className="py-2 w-8"></th>
@@ -987,7 +1005,10 @@ export const PurchaseBillEditor: React.FC<PurchaseBillEditorProps> = ({
                 <tbody className="divide-y divide-neutral-100">
                   {items.map((item, idx) => {
                     const lineGross = (Number(item.quantity) || 0) * (Number(item.rate) || 0);
-                    const lineNet = Math.max(0, lineGross - (Number(item.discountAmt) || 0));
+                    const lineNet = Math.max(
+                      0,
+                      lineGross - (Number(item.discountAmt) || 0) + Math.max(0, Number(item.prcAmt) || 0),
+                    );
                     return (
                       <tr key={item.id} className="align-top">
                         <td className="py-2 pr-2">
@@ -1069,6 +1090,20 @@ export const PurchaseBillEditor: React.FC<PurchaseBillEditorProps> = ({
                             onFocus={(e) => e.target.select()}
                             onChange={(e) =>
                               updateItem(idx, 'discountAmt', Math.max(0, parseFloat(e.target.value) || 0))
+                            }
+                            placeholder="0"
+                            className="w-full px-2 py-1.5 border border-neutral-300 rounded-xs font-mono text-right focus:outline-none focus:border-neutral-900"
+                          />
+                        </td>
+                        <td className="py-2 pr-2">
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            value={item.prcAmt === 0 ? '' : item.prcAmt}
+                            onFocus={(e) => e.target.select()}
+                            onChange={(e) =>
+                              updateItem(idx, 'prcAmt', Math.max(0, parseFloat(e.target.value) || 0))
                             }
                             placeholder="0"
                             className="w-full px-2 py-1.5 border border-neutral-300 rounded-xs font-mono text-right focus:outline-none focus:border-neutral-900"
@@ -1164,6 +1199,14 @@ export const PurchaseBillEditor: React.FC<PurchaseBillEditorProps> = ({
                   <span>Item Discounts</span>
                   <span className="font-mono text-emerald-700">
                     -{formatINR(totals.totalDiscount)}
+                  </span>
+                </div>
+              )}
+              {totals.totalPrc > 0 && (
+                <div className="flex justify-between text-neutral-600">
+                  <span>PRC Charges</span>
+                  <span className="font-mono text-neutral-900">
+                    +{formatINR(totals.totalPrc)}
                   </span>
                 </div>
               )}
