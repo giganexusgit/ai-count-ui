@@ -9,8 +9,11 @@ import {
   Search,
   Sparkles,
   X,
+  LogOut,
 } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
+import { useAppDispatch } from '../../app/hooks';
+import { logout } from '../../features/auth/authSlice';
 import { organizationsApi } from '../../api/organizationsApi';
 import { toApiError } from '../../lib/apiError';
 import { BusinessType } from '../../types';
@@ -47,6 +50,7 @@ const mapConstitutionToBusinessType = (constitution: string): BusinessType | nul
 };
 
 export const CreateOrganizationPage: React.FC<CreateOrganizationPageProps> = ({ navigate }) => {
+  const dispatch = useAppDispatch();
   const { createOrganization, currentUser, organizations } = useAccounting();
 
   // GSTIN lookup & minimal identity fields
@@ -207,7 +211,7 @@ export const CreateOrganizationPage: React.FC<CreateOrganizationPageProps> = ({ 
           </div>
         </div>
 
-        {hasExistingOrgs && (
+        {hasExistingOrgs ? (
           <button
             type="button"
             onClick={() => navigate('/dashboard')}
@@ -215,6 +219,18 @@ export const CreateOrganizationPage: React.FC<CreateOrganizationPageProps> = ({ 
           >
             <X size={13} />
             <span>Cancel &amp; Return to Workspace</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              void dispatch(logout());
+              navigate('/login');
+            }}
+            className="text-xs text-neutral-600 hover:text-neutral-950 font-medium px-3 py-1.5 border border-neutral-300 rounded-xs bg-white hover:bg-neutral-50 transition-colors flex items-center gap-1.5 shadow-2xs"
+          >
+            <LogOut size={13} />
+            <span>Sign Out</span>
           </button>
         )}
       </div>

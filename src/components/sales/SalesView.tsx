@@ -56,6 +56,8 @@ interface SalesViewProps {
 
 // Backend lifecycle statuses mapped onto the UI filter tabs. The backend has
 // no OVERDUE status, so the Overdue tab is derived from the due date.
+const formatInvoiceNo = (num?: string) => (num || '').replace(/^DRAFT-/i, '');
+
 const STATUS_TAB_TO_API: Record<string, ApiInvoiceStatus[]> = {
   All: [],
   Sent: ['FINALIZED'],
@@ -355,7 +357,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
         placeOfSupply: inv.placeOfSupply || cust?.state || apiCust?.state || '',
       },
       metadata: {
-        invoiceNumber: inv.invoiceNumber,
+        invoiceNumber: formatInvoiceNo(inv.invoiceNumber),
         invoiceDate: inv.date,
         dueDate: inv.dueDate,
         poNumber: '',
@@ -571,7 +573,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
                     className="cursor-pointer hover:bg-slate-50 transition-colors"
                   >
                     <td className="font-mono font-bold text-slate-900 whitespace-nowrap py-2">
-                      {inv.invoiceNumber}
+                      {formatInvoiceNo(inv.invoiceNumber)}
                     </td>
                     <td className="text-xs py-2">
                       <div className="font-semibold text-slate-900 leading-tight">{inv.customerName}</div>
@@ -827,7 +829,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
                     <span className="text-xs font-mono font-bold uppercase bg-neutral-900 text-white px-2 py-0.5 rounded-xs">
                       TAX INVOICE
                     </span>
-                    <span className="font-mono font-bold text-neutral-900">{inv.invoiceNumber}</span>
+                    <span className="font-mono font-bold text-neutral-900">{formatInvoiceNo(inv.invoiceNumber)}</span>
                   </div>
 
                   {/* Template Switcher Pills */}
@@ -852,7 +854,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
                       onClick={() =>
                         printInvoiceDocument(
                           '.printable-invoice-root',
-                          selectedInvoice.invoiceNumber,
+                          formatInvoiceNo(selectedInvoice.invoiceNumber),
                         )
                       }
                       className="p-1.5 text-neutral-700 hover:text-neutral-900 border border-neutral-300 hover:bg-neutral-50 rounded-xs flex items-center gap-1 text-xs font-mono"
