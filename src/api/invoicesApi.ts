@@ -1,4 +1,4 @@
-﻿import { apiClient } from '../lib/axiosInstance';
+import { apiClient } from '../lib/axiosInstance';
 import { unwrapApiResponse } from './response';
 import type {
   Invoice,
