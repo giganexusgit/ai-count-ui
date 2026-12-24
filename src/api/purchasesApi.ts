@@ -18,6 +18,10 @@ export const purchasesApi = {
     const response = await apiClient.get('/bills');
     return unwrapApiResponse<PurchaseBill[]>(response.data);
   },
+  async getNextNumber(): Promise<{ billNumber: string }> {
+    const response = await apiClient.get('/bills/next-number');
+    return unwrapApiResponse<{ billNumber: string }>(response.data);
+  },
   async get(id: string): Promise<PurchaseBill> {
     const response = await apiClient.get(`/bills/${id}`);
     return unwrapApiResponse<PurchaseBill>(response.data);

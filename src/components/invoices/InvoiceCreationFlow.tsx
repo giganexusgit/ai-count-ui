@@ -28,6 +28,7 @@ import { toCreateInvoiceRequestFromForm } from '../../features/invoices/invoiceM
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { formatINR } from '../../utils/formatters';
 import { printInvoiceDocument } from '../../utils/printInvoice';
+import { invoicesApi } from '../../api/invoicesApi';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -168,6 +169,29 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
       }));
     }
   }, [currentOrg]);
+
+  // Auto-fetch next sequential invoice number (WT2627XXX) when creating a new invoice
+  useEffect(() => {
+    if (initialInvoiceId) return;
+    let active = true;
+    void invoicesApi
+      .getNextNumber()
+      .then((res) => {
+        if (!active || !res?.invoiceNumber) return;
+        setFormData((prev) =>
+          prev.metadata.invoiceNumber
+            ? prev
+            : {
+                ...prev,
+                metadata: { ...prev.metadata, invoiceNumber: res.invoiceNumber },
+              },
+        );
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, [initialInvoiceId]);
 
   // Save state
   const [isSaving, setIsSaving] = useState<boolean>(false);

@@ -17,6 +17,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { productsApi } from '../../api/productsApi';
+import { purchasesApi } from '../../api/purchasesApi';
 import type { Product } from '../../api/productsTypes';
 import type { CreatePurchaseBillDto, PurchaseBill } from '../../api/purchasesTypes';
 import { formatINR, numberToWordsIndian } from '../../utils/formatters';
@@ -391,6 +392,21 @@ export const PurchaseBillEditor: React.FC<PurchaseBillEditorProps> = ({
     (editingBill?.billNumber || '').replace(/^DRAFT-/i, ''),
   );
   const [vendorInvoiceNumber, setVendorInvoiceNumber] = useState<string>(() => editingBill?.vendorInvoiceNumber || '');
+
+  useEffect(() => {
+    if (editingBill) return;
+    let active = true;
+    void purchasesApi
+      .getNextNumber()
+      .then((res) => {
+        if (!active || !res?.billNumber) return;
+        setBillNumber((prev) => prev || res.billNumber);
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, [editingBill]);
   const [billDate, setBillDate] = useState<string>(() =>
     editingBill?.billDate ? editingBill.billDate.slice(0, 10) : today,
   );
