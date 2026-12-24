@@ -209,6 +209,7 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
           ).unwrap()
         : await dispatch(createInvoice(payload)).unwrap();
 
+      const wasEditing = Boolean(editingInvoiceId);
       setEditingInvoiceId(saved.id);
       setFormData((prev) => ({
         ...prev,
@@ -217,6 +218,10 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
           invoiceNumber: saved.invoiceNumber,
         },
       }));
+      if (wasEditing && onInvoiceCreated) {
+        onInvoiceCreated(saved.id);
+        return;
+      }
       setGeneratedInvoice({
         id: saved.id,
         invoiceNumber: saved.invoiceNumber,

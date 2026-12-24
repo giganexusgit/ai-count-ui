@@ -109,6 +109,7 @@ export interface CreatePurchaseBillItemDto {
 
 export interface CreatePurchaseBillDto {
   vendorId: string;
+  billNumber?: string;
   vendorInvoiceNumber?: string;
   billDate: string;
   dueDate?: string;

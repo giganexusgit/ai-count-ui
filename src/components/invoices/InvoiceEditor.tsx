@@ -988,7 +988,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
                 type="text"
                 value={formData.metadata.invoiceNumber}
                 onChange={(e) => updateMeta('invoiceNumber', e.target.value)}
-                placeholder="Auto (DRAFT)"
+                placeholder="Auto (or enter #)"
                 className="w-full px-3 py-2 pr-7 border border-neutral-300 rounded-xs font-mono focus:outline-none focus:border-neutral-900"
               />
               {formData.metadata.invoiceNumber && (

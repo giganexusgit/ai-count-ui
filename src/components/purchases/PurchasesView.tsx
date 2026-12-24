@@ -48,13 +48,16 @@ import { productsApi } from '../../api/productsApi';
 import type { Product } from '../../api/productsTypes';
 import { VendorPaymentStatus } from '../../api/vendorPaymentsTypes';
 import type { VendorPayment } from '../../api/vendorPaymentsTypes';
-import type { PurchaseBill } from '../../api/purchasesTypes';
+import type { CreatePurchaseBillDto, PurchaseBill } from '../../api/purchasesTypes';
+import { PurchaseBillEditor } from './PurchaseBillEditor';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { formatINR, formatDate } from '../../utils/formatters';
 
 interface PurchasesViewProps {
   navigate: (route: string) => void;
 }
+
+const formatBillNo = (num?: string) => (num || '').replace(/^DRAFT-/i, '');
 
 const BILL_STATUS_TABS = ['All', 'DRAFT', 'FINALIZED', 'CANCELLED', 'PAID', 'PARTIALLY_PAID'];
 
@@ -293,6 +296,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
 
   // New / Edit Purchase Bill form
   const [editingBillId, setEditingBillId] = useState<string | null>(null);
+  const [editingBillObj, setEditingBillObj] = useState<PurchaseBill | null>(null);
   const [billNumber, setBillNumber] = useState('');
   const [selectedVendorId, setSelectedVendorId] = useState(vendors[0]?.id || '');
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
@@ -480,6 +484,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
 
   const openBillModal = () => {
     setEditingBillId(null);
+    setEditingBillObj(null);
     if (!selectedVendorId && vendors.length > 0) {
       setSelectedVendorId(vendors[0].id);
     }
@@ -503,6 +508,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
   const openEditBillModal = (bill: PurchaseBill) => {
     setSelectedBillId(null);
     setEditingBillId(bill.id);
+    setEditingBillObj(bill);
     setBillNumber(bill.vendorInvoiceNumber || '');
     setSelectedVendorId(bill.vendorId || vendors[0]?.id || '');
     setDate(bill.billDate ? bill.billDate.slice(0, 10) : new Date().toISOString().slice(0, 10));
@@ -680,6 +686,54 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
         return 'bg-slate-100 text-slate-700';
     }
   };
+
+  const handleSaveBillPayload = async (payload: CreatePurchaseBillDto) => {
+    if (billBusy) return;
+    setBillBusy(editingBillId ? 'update' : 'create');
+    setBillError('');
+    try {
+      if (editingBillId) {
+        await dispatch(updateBill({ id: editingBillId, payload })).unwrap();
+        syncInventoryAndProducts();
+        setBillSuccess('Purchase bill updated.');
+      } else {
+        await dispatch(createBill(payload)).unwrap();
+        setBillSuccess('Purchase bill saved as DRAFT.');
+      }
+      setIsRecordModalOpen(false);
+      setEditingBillId(null);
+      setEditingBillObj(null);
+    } catch (err) {
+      setBillError(
+        getApiErrorMessage(
+          err,
+          editingBillId ? 'Failed to update the purchase bill.' : 'Failed to create the purchase bill.',
+        ),
+      );
+    } finally {
+      setBillBusy(null);
+    }
+  };
+
+  if (isRecordModalOpen) {
+    return (
+      <PurchaseBillEditor
+        vendors={vendors}
+        products={productsState.items}
+        currentOrg={currentOrg}
+        editingBill={editingBillObj}
+        isSaving={billBusy === 'create' || billBusy === 'update'}
+        saveError={billError}
+        onClearError={() => setBillError('')}
+        onCancel={() => {
+          setIsRecordModalOpen(false);
+          setEditingBillId(null);
+          setEditingBillObj(null);
+        }}
+        onSubmit={handleSaveBillPayload}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -1011,7 +1065,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                       className="cursor-pointer hover:bg-slate-50 transition-colors"
                     >
                       <td className="font-mono font-bold text-slate-900 whitespace-nowrap">
-                        {b.billNumber}
+                        {formatBillNo(b.billNumber)}
                       </td>
                       <td className="text-xs">
                         <div className="font-semibold text-slate-900">{vendorLabel(b)}</div>
@@ -1781,7 +1835,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                     PURCHASE BILL
                   </span>
                   <span className="font-mono font-bold text-neutral-900">
-                    {selectedBill.billNumber}
+                    {formatBillNo(selectedBill.billNumber)}
                   </span>
                   <span
                     className={`px-2 py-0.5 text-[10px] font-mono rounded-xs font-semibold ${billStatusBadgeClass(selectedBill.status)}`}
@@ -1795,7 +1849,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                     onClick={() =>
                       printInvoiceDocument(
                         '.printable-purchase-root',
-                        selectedBill.billNumber,
+                        formatBillNo(selectedBill.billNumber),
                       )
                     }
                     className="p-1.5 text-neutral-700 hover:text-neutral-900 border border-neutral-300 hover:bg-neutral-50 rounded-xs flex items-center gap-1 text-xs font-mono"
@@ -1828,7 +1882,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                       </div>
                       <div className="text-right font-mono">
                         <div className="text-xs font-bold text-neutral-950">
-                          {selectedBill.billNumber}
+                          {formatBillNo(selectedBill.billNumber)}
                         </div>
                         <div className="text-[10px] text-neutral-600">
                           Status: {selectedBill.status}
@@ -1841,7 +1895,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                       <div className="px-2.5 py-1.5 space-y-0.5">
                         <div className="grid grid-cols-12 gap-1">
                           <span className="col-span-5 text-neutral-700">Bill Number</span>
-                          <span className="col-span-7 font-mono font-bold">{selectedBill.billNumber}</span>
+                          <span className="col-span-7 font-mono font-bold">{formatBillNo(selectedBill.billNumber)}</span>
                         </div>
                         <div className="grid grid-cols-12 gap-1">
                           <span className="col-span-5 text-neutral-700">Vendor Ref No.</span>
