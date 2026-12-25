@@ -640,19 +640,19 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
   };
 
   const activeBills = billsState.items.filter((b) => b.status !== 'CANCELLED');
-  const totalPurchases = activeBills.reduce((sum, b) => sum + Number(b.grandTotal), 0);
+  const totalPurchases = activeBills.reduce((sum, b) => sum + Math.round(Number(b.grandTotal)), 0);
   const totalItc = activeBills.reduce((sum, b) => sum + Number(b.itcClaimedAmount), 0);
   const itcEligibleCount = activeBills.filter((b) => Number(b.itcClaimedAmount) > 0).length;
   const openPayablesBills = activeBills.filter(
     (b) => b.status === 'FINALIZED' || b.status === 'PARTIALLY_PAID',
   );
-  const openPayables = openPayablesBills.reduce((sum, b) => sum + Number(b.grandTotal), 0);
+  const openPayables = openPayablesBills.reduce((sum, b) => sum + Math.round(Number(b.grandTotal)), 0);
   const postedVendorPayments = vpState.items.filter(
     (vp) => vp.status === VendorPaymentStatus.POSTED,
   );
   const paidFromBills = activeBills
     .filter((b) => b.status === 'PAID')
-    .reduce((sum, b) => sum + Number(b.grandTotal), 0);
+    .reduce((sum, b) => sum + Math.round(Number(b.grandTotal)), 0);
   const totalSettledPayments =
     postedVendorPayments.length > 0
       ? postedVendorPayments.reduce((sum, vp) => sum + Number(vp.amount), 0)
@@ -1086,7 +1086,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                         {formatINR(Number(b.cgstAmount) + Number(b.sgstAmount) + Number(b.igstAmount))}
                       </td>
                       <td className="text-right font-mono font-bold text-slate-950 whitespace-nowrap">
-                        {formatINR(Number(b.grandTotal))}
+                        {formatINR(Math.round(Number(b.grandTotal)), false)}
                       </td>
                       <td className="text-center whitespace-nowrap">
                         <span
@@ -2053,7 +2053,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                           </div>
                           <div className="flex justify-between text-neutral-300 border-t border-neutral-700 pt-1">
                             <span>Cr. {vendorLabel(selectedBill)}</span>
-                            <span>{formatINR(Number(selectedBill.grandTotal))}</span>
+                            <span>{formatINR(Math.round(Number(selectedBill.grandTotal)))}</span>
                           </div>
                         </div>
                         {selectedBill.notes && (
@@ -2095,9 +2095,25 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                             </div>
                           </>
                         )}
+                        {(() => {
+                          const rawTotal =
+                            Number(selectedBill.taxableAmount) + Number(selectedBill.taxTotal);
+                          const roundedTotal = Math.round(Number(selectedBill.grandTotal));
+                          const roundOff =
+                            Math.round((roundedTotal - rawTotal) * 100) / 100;
+                          if (Math.abs(roundOff) === 0) return null;
+                          return (
+                            <div className="flex justify-between text-neutral-500">
+                              <span className="font-sans">Round Off</span>
+                              <span>
+                                {roundOff > 0 ? `+${roundOff.toFixed(2)}` : roundOff.toFixed(2)}
+                              </span>
+                            </div>
+                          );
+                        })()}
                         <div className="flex justify-between border-t border-neutral-800 pt-1.5 text-xs font-bold text-neutral-950">
                           <span className="font-sans">Grand Total</span>
-                          <span>{formatINR(Number(selectedBill.grandTotal))}</span>
+                          <span>{formatINR(Math.round(Number(selectedBill.grandTotal)), false)}</span>
                         </div>
                       </div>
                     </div>
