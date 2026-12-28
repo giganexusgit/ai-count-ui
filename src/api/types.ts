@@ -104,10 +104,25 @@ export interface OrganizationResponse {
   phone?: string | null;
   website?: string | null;
   logo_url?: string | null;
+  branding?: {
+    logoUrl: string | null;
+    showLogoOnDocuments: boolean;
+    updatedAt?: string | null;
+  };
   status: string;
   created_by: string;
   created_at: string;
   updated_at: string;
+}
+
+export interface OrganizationBrandingResponse {
+  id: string | null;
+  tenantId: string;
+  businessId: string;
+  logoUrl: string | null;
+  showLogoOnDocuments: boolean;
+  hasLogo: boolean;
+  updatedAt: string | null;
 }
 
 export interface CreateOrganizationRequest {

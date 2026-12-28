@@ -138,8 +138,17 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
           <div className="col-span-6 divide-y divide-neutral-800">
             {/* User / Business Credentials */}
             <div className="px-2 py-1.5 space-y-0.5">
-              <div className="font-bold text-[11px] text-neutral-950">
-                {business.name || 'ORGANIZATION NAME'}
+              <div className="flex items-start gap-2">
+                {business.showLogoOnDocuments !== false && business.logoUrl && (
+                  <img
+                    src={business.logoUrl}
+                    alt={business.name || 'Company Logo'}
+                    className="max-h-10 w-auto object-contain shrink-0"
+                  />
+                )}
+                <div className="font-bold text-[11px] text-neutral-950">
+                  {business.name || 'ORGANIZATION NAME'}
+                </div>
               </div>
               {sellerAddress && (
                 <div className="text-neutral-900 uppercase whitespace-pre-line break-words">

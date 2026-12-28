@@ -46,6 +46,8 @@ export interface Organization {
   ifscCode?: string;
   branch?: string;
   upiId?: string;
+  logoUrl?: string;
+  showLogoOnDocuments?: boolean;
   createdAt: string;
   userRole: Role;
 }

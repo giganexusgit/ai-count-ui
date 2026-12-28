@@ -139,6 +139,8 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
         ifscCode: currentOrg.ifscCode || base.business.ifscCode,
         branch: currentOrg.branch || base.business.branch,
         upiId: currentOrg.upiId || base.business.upiId,
+        logoUrl: currentOrg.logoUrl,
+        showLogoOnDocuments: currentOrg.showLogoOnDocuments ?? true,
       };
     }
     return base;
@@ -165,6 +167,8 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
           ifscCode: currentOrg.ifscCode || prev.business.ifscCode,
           branch: currentOrg.branch || prev.business.branch,
           upiId: currentOrg.upiId || prev.business.upiId,
+          logoUrl: currentOrg.logoUrl,
+          showLogoOnDocuments: currentOrg.showLogoOnDocuments ?? true,
         },
       }));
     }

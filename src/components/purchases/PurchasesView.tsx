@@ -17,11 +17,21 @@ import {
   ChevronDown,
   Pencil,
   Printer,
+  ArrowUpDown,
+  RotateCcw,
 } from 'lucide-react';
 import { printInvoiceDocument } from '../../utils/printInvoice';
 import { useAccounting } from '../../context/AccountingContext';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { TablePagination, paginateItems } from '../common/TablePagination';
+import {
+  DatePeriodFilter,
+  DATE_PERIOD_OPTIONS,
+  SortOption,
+  SORT_OPTIONS,
+  matchesDatePeriod,
+  sortRecords,
+} from '../../utils/listFilters';
 import {
   fetchVendorPayments,
   fetchVendorPaymentById,
@@ -75,6 +85,10 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
+  const [vendorFilter, setVendorFilter] = useState<string>('');
+  const [itcFilter, setItcFilter] = useState<'ALL' | 'ELIGIBLE' | 'INELIGIBLE'>('ALL');
+  const [datePeriod, setDatePeriod] = useState<DatePeriodFilter>('ALL');
+  const [sortBy, setSortBy] = useState<SortOption>('date-desc');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [isRecordModalOpen, setIsRecordModalOpen] = useState(false);
@@ -658,19 +672,46 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
       ? postedVendorPayments.reduce((sum, vp) => sum + Number(vp.amount), 0)
       : paidFromBills;
 
-  const filteredBills = billsState.items.filter((b) => {
-    if (statusFilter !== 'All' && b.status !== statusFilter) return false;
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      return (
-        b.billNumber.toLowerCase().includes(q) ||
-        (b.vendorInvoiceNumber || '').toLowerCase().includes(q) ||
-        vendorLabel(b).toLowerCase().includes(q) ||
-        vendorGstinLabel(b).toLowerCase().includes(q)
-      );
-    }
-    return true;
-  });
+  const vendorFilterOptions = Array.from(
+    new Map(
+      billsState.items
+        .map((b) => vendorLabel(b).trim())
+        .filter((name) => name && name !== '—')
+        .map((name) => [name.toLowerCase(), name]),
+    ).values(),
+  ).sort((a, b) => a.localeCompare(b));
+
+  const filteredBills = sortRecords(
+    billsState.items.filter((b) => {
+      if (statusFilter !== 'All' && b.status !== statusFilter) return false;
+      if (
+        vendorFilter &&
+        vendorLabel(b).trim().toLowerCase() !== vendorFilter.toLowerCase()
+      ) {
+        return false;
+      }
+      if (itcFilter === 'ELIGIBLE' && !(Number(b.itcClaimedAmount) > 0)) return false;
+      if (itcFilter === 'INELIGIBLE' && Number(b.itcClaimedAmount) > 0) return false;
+      if (!matchesDatePeriod(b.billDate, datePeriod)) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.trim().toLowerCase();
+        return (
+          b.billNumber.toLowerCase().includes(q) ||
+          (b.vendorInvoiceNumber || '').toLowerCase().includes(q) ||
+          vendorLabel(b).toLowerCase().includes(q) ||
+          vendorGstinLabel(b).toLowerCase().includes(q)
+        );
+      }
+      return true;
+    }),
+    sortBy,
+    {
+      getDate: (b) => b.billDate || '',
+      getAmount: (b) => Math.round(Number(b.grandTotal || 0)),
+      getNumber: (b) => b.billNumber || '',
+      getParty: (b) => vendorLabel(b),
+    },
+  );
   const paginatedBills = paginateItems(filteredBills, page, pageSize);
 
   const billStatusBadgeClass = (status: PurchaseBill['status']) => {
@@ -947,46 +988,141 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
       </div>
 
       {/* Filter Tabs & Search */}
-      <div className="bg-white border border-slate-200 rounded-xs p-4 space-y-4">
-        <div className="flex items-center gap-1 border-b border-slate-200 pb-3 overflow-x-auto">
-          {BILL_STATUS_TABS.map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setStatusFilter(tab)}
-              className={`px-3 py-1.5 text-xs font-mono rounded-xs transition-colors whitespace-nowrap ${statusFilter === tab
-                  ? 'bg-slate-900 text-white font-bold'
-                  : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
+      <div className="bg-white border border-slate-200 rounded-xs p-3.5 space-y-3 shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+          <div className="flex items-center gap-1 overflow-x-auto">
+            {BILL_STATUS_TABS.map((tab) => (
+              <button
+                key={tab}
+                onClick={() => {
+                  setStatusFilter(tab);
+                  setPage(1);
+                }}
+                className={`px-3 py-1 text-xs font-mono rounded-xs transition-colors whitespace-nowrap ${
+                  statusFilter === tab
+                    ? 'bg-slate-900 text-white font-bold shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
                 }`}
-            >
-              {tab}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex-1 relative max-w-md">
-            <Search size={15} className="absolute left-3 top-2.5 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search by bill number, vendor, GSTIN..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 text-xs border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
-            />
+              >
+                {tab}
+              </button>
+            ))}
           </div>
+
           <div className="flex items-center gap-3">
-            <div className="text-xs text-slate-500 font-mono">
-              Showing {filteredBills.length} purchase vouchers
+            <div className="text-[11px] text-slate-500 font-mono whitespace-nowrap">
+              Showing <span className="font-semibold text-slate-800">{filteredBills.length}</span> purchase vouchers
             </div>
             <button
               onClick={() => setBillRefresh((t) => t + 1)}
               disabled={billsState.status === 'loading'}
-              className="bg-white border border-slate-300 hover:bg-slate-50 disabled:opacity-50 text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-xs flex items-center gap-1.5"
+              className="h-7 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-50 text-slate-700 text-xs font-semibold px-2.5 rounded-xs inline-flex items-center gap-1.5 transition-colors"
             >
-              <RefreshCw size={13} className={billsState.status === 'loading' ? 'animate-spin' : ''} />
+              <RefreshCw size={12} className={billsState.status === 'loading' ? 'animate-spin' : ''} />
               <span>Refresh</span>
             </button>
           </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Search bill no, vendor, GSTIN..."
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
+              className="w-full h-9 pl-8 pr-3 text-xs bg-slate-50/70 border border-slate-200 rounded-xs focus:bg-white focus:outline-none focus:border-slate-900 transition-colors"
+            />
+          </div>
+
+          <select
+            aria-label="Filter by vendor"
+            value={vendorFilter}
+            onChange={(e) => {
+              setVendorFilter(e.target.value);
+              setPage(1);
+            }}
+            className="h-9 w-full sm:w-44 px-2.5 text-xs bg-slate-50/70 border border-slate-200 rounded-xs text-slate-800 focus:bg-white focus:outline-none focus:border-slate-900 truncate transition-colors"
+          >
+            <option value="">All Vendors</option>
+            {vendorFilterOptions.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter by ITC status"
+            value={itcFilter}
+            onChange={(e) => {
+              setItcFilter(e.target.value as 'ALL' | 'ELIGIBLE' | 'INELIGIBLE');
+              setPage(1);
+            }}
+            className="h-9 w-full sm:w-32 px-2.5 text-xs bg-slate-50/70 border border-slate-200 rounded-xs text-slate-800 focus:bg-white focus:outline-none focus:border-slate-900 transition-colors"
+          >
+            <option value="ALL">All ITC</option>
+            <option value="ELIGIBLE">ITC Eligible</option>
+            <option value="INELIGIBLE">Ineligible</option>
+          </select>
+
+          <select
+            aria-label="Filter by date period"
+            value={datePeriod}
+            onChange={(e) => {
+              setDatePeriod(e.target.value as DatePeriodFilter);
+              setPage(1);
+            }}
+            className="h-9 w-full sm:w-36 px-2.5 text-xs bg-slate-50/70 border border-slate-200 rounded-xs text-slate-800 focus:bg-white focus:outline-none focus:border-slate-900 transition-colors"
+          >
+            {DATE_PERIOD_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+
+          <div className="relative w-full sm:w-48">
+            <ArrowUpDown size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            <select
+              aria-label="Sort purchase bills"
+              value={sortBy}
+              onChange={(e) => {
+                setSortBy(e.target.value as SortOption);
+                setPage(1);
+              }}
+              className="h-9 w-full pl-8 pr-2.5 text-xs bg-slate-50/70 border border-slate-200 rounded-xs text-slate-800 focus:bg-white focus:outline-none focus:border-slate-900 transition-colors"
+            >
+              {SORT_OPTIONS('Vendor', 'Bill No').map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {(searchQuery || vendorFilter || itcFilter !== 'ALL' || datePeriod !== 'ALL' || sortBy !== 'date-desc') && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setVendorFilter('');
+                setItcFilter('ALL');
+                setDatePeriod('ALL');
+                setSortBy('date-desc');
+                setPage(1);
+              }}
+              className="h-9 px-2.5 text-xs font-medium text-slate-600 hover:text-slate-950 hover:bg-slate-100 border border-slate-200 rounded-xs inline-flex items-center gap-1 transition-colors"
+              title="Reset filters"
+            >
+              <RotateCcw size={12} />
+              <span>Reset</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -1872,12 +2008,21 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
                   <div className="invoice-document bg-white text-neutral-900 text-[10px] leading-snug p-5 sm:p-6 font-sans border border-neutral-300 shadow-xs w-full max-w-4xl mx-auto print:max-w-none print:w-full print:p-0 print:border-none print:shadow-none">
                     {/* Header Banner */}
                     <div className="flex items-center justify-between border-b border-neutral-800 pb-2.5 mb-2">
-                      <div>
-                        <div className="text-[10px] font-semibold text-neutral-600 uppercase">
-                          Inward Purchase Voucher
-                        </div>
-                        <div className="text-sm font-bold uppercase tracking-wider text-neutral-950">
-                          PURCHASE BILL &amp; ITC RECORD
+                      <div className="flex items-center gap-3">
+                        {currentOrg?.showLogoOnDocuments !== false && currentOrg?.logoUrl && (
+                          <img
+                            src={currentOrg.logoUrl}
+                            alt={currentOrg.name || 'Company Logo'}
+                            className="max-h-10 w-auto object-contain shrink-0"
+                          />
+                        )}
+                        <div>
+                          <div className="text-[10px] font-semibold text-neutral-600 uppercase">
+                            Inward Purchase Voucher
+                          </div>
+                          <div className="text-sm font-bold uppercase tracking-wider text-neutral-950">
+                            PURCHASE BILL &amp; ITC RECORD
+                          </div>
                         </div>
                       </div>
                       <div className="text-right font-mono">

@@ -268,11 +268,12 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   // and the app shows onboarding/create-organization, never a fake tenant.
   const orgState = useAppSelector((state) => state.organizations);
   const organizations = orgState.items.map(toUiOrganization);
-  const currentOrg = orgState.items.find((o) => o.id === orgState.activeOrganizationId)
-    ? toUiOrganization(
-        orgState.items.find((o) => o.id === orgState.activeOrganizationId)!,
-      )
-    : null;
+  const matchedItem = orgState.items.find((o) => o.id === orgState.activeOrganizationId);
+  const currentOrgSource =
+    orgState.currentOrganization && orgState.currentOrganization.id === orgState.activeOrganizationId
+      ? { ...(matchedItem || {}), ...orgState.currentOrganization }
+      : matchedItem;
+  const currentOrg = currentOrgSource ? toUiOrganization(currentOrgSource) : null;
 
   // Customer and vendor masters come from the backend via the customers/
   // vendors Redux slices (GET /customers, GET /vendors). The backend's

@@ -57,6 +57,8 @@ export const toUiOrganization = (org: OrganizationResponse): Organization => ({
   upiId: org.upi_id || '',
   email: org.email || '',
   phone: org.phone || '',
+  logoUrl: org.branding?.logoUrl || org.logo_url || undefined,
+  showLogoOnDocuments: org.branding ? org.branding.showLogoOnDocuments : true,
   createdAt: org.created_at,
   userRole: 'Owner',
 });

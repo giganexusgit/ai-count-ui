@@ -16,10 +16,20 @@ import {
   UserPlus,
   Building2,
   Pencil,
+  ArrowUpDown,
+  RotateCcw,
 } from 'lucide-react';
 import { InvoiceCreationFlow } from '../invoices/InvoiceCreationFlow';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { TablePagination, paginateItems } from '../common/TablePagination';
+import {
+  DatePeriodFilter,
+  DATE_PERIOD_OPTIONS,
+  SortOption,
+  SORT_OPTIONS,
+  matchesDatePeriod,
+  sortRecords,
+} from '../../utils/listFilters';
 import {
   fetchInvoices,
   fetchInvoiceById,
@@ -81,6 +91,9 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
 
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [customerFilter, setCustomerFilter] = useState<string>('');
+  const [datePeriod, setDatePeriod] = useState<DatePeriodFilter>('ALL');
+  const [sortBy, setSortBy] = useState<SortOption>('date-desc');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
@@ -244,23 +257,47 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
     .reduce((sum, inv) => sum + inv.totalAmount, 0);
   const overdueSales = invoices.filter(isOverdue).reduce((sum, inv) => sum + inv.totalAmount, 0);
 
-  const filteredInvoices = invoices.filter((inv) => {
-    const allowed = STATUS_TAB_TO_API[statusFilter] ?? [];
-    if (statusFilter === 'Overdue') {
-      if (!isOverdue(inv)) return false;
-    } else if (allowed.length > 0 && (!inv.apiStatus || !allowed.includes(inv.apiStatus))) {
-      return false;
-    }
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      return (
-        (inv.invoiceNumber || '').toLowerCase().includes(q) ||
-        (inv.customerName || '').toLowerCase().includes(q) ||
-        (inv.customerGstin || '').toLowerCase().includes(q)
-      );
-    }
-    return true;
-  });
+  const customerFilterOptions = Array.from(
+    new Map(
+      invoices
+        .filter((inv) => inv.customerName)
+        .map((inv) => [inv.customerName.trim().toLowerCase(), inv.customerName.trim()]),
+    ).values(),
+  ).sort((a, b) => a.localeCompare(b));
+
+  const filteredInvoices = sortRecords(
+    invoices.filter((inv) => {
+      const allowed = STATUS_TAB_TO_API[statusFilter] ?? [];
+      if (statusFilter === 'Overdue') {
+        if (!isOverdue(inv)) return false;
+      } else if (allowed.length > 0 && (!inv.apiStatus || !allowed.includes(inv.apiStatus))) {
+        return false;
+      }
+      if (
+        customerFilter &&
+        (inv.customerName || '').trim().toLowerCase() !== customerFilter.toLowerCase()
+      ) {
+        return false;
+      }
+      if (!matchesDatePeriod(inv.date, datePeriod)) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.trim().toLowerCase();
+        return (
+          (inv.invoiceNumber || '').toLowerCase().includes(q) ||
+          (inv.customerName || '').toLowerCase().includes(q) ||
+          (inv.customerGstin || '').toLowerCase().includes(q)
+        );
+      }
+      return true;
+    }),
+    sortBy,
+    {
+      getDate: (inv) => inv.date || '',
+      getAmount: (inv) => Number(inv.totalAmount || 0),
+      getNumber: (inv) => inv.invoiceNumber || '',
+      getParty: (inv) => inv.customerName || '',
+    },
+  );
   const buildInvoiceFormData = (inv: Invoice, apiInvOverride?: ApiInvoice): InvoiceFormData => {
     const cust = customers.find((c) => c.id === inv.customerId);
     const apiInv = apiInvOverride ?? invoicesState.items.find((item) => item.id === inv.id);
@@ -340,6 +377,8 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
         ifscCode: currentOrg?.ifscCode || '',
         branch: currentOrg?.branch || '',
         upiId: currentOrg?.upiId || '',
+        logoUrl: currentOrg?.logoUrl,
+        showLogoOnDocuments: currentOrg?.showLogoOnDocuments ?? true,
       },
       customer: {
         id: inv.customerId,
@@ -507,37 +546,115 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
       </div>
 
       {/* Filter Tabs & Search */}
-      <div className="bg-white border border-slate-200 rounded-xs p-3 space-y-2.5 shadow-2xs">
-        <div className="flex items-center gap-1 border-b border-slate-100 pb-2 overflow-x-auto">
-          {Object.keys(STATUS_TAB_TO_API).map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setStatusFilter(tab)}
-              className={`px-2.5 py-1 text-xs font-mono rounded-xs transition-colors whitespace-nowrap ${
-                statusFilter === tab
-                  ? 'bg-slate-900 text-white font-bold shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
+      <div className="bg-white border border-slate-200 rounded-xs p-3.5 space-y-3 shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+          <div className="flex items-center gap-1 overflow-x-auto">
+            {Object.keys(STATUS_TAB_TO_API).map((tab) => (
+              <button
+                key={tab}
+                onClick={() => {
+                  setStatusFilter(tab);
+                  setPage(1);
+                }}
+                className={`px-2.5 py-1 text-xs font-mono rounded-xs transition-colors whitespace-nowrap ${
+                  statusFilter === tab
+                    ? 'bg-slate-900 text-white font-bold shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+          <div className="text-[11px] text-slate-500 font-mono whitespace-nowrap">
+            Showing <span className="font-semibold text-slate-800">{filteredInvoices.length}</span> invoices
+          </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="flex-1 relative max-w-md">
-            <Search size={14} className="absolute left-2.5 top-2 text-slate-400" />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
-              placeholder="Search invoice number, client name, GSTIN..."
+              placeholder="Search invoice no, customer, GSTIN..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
+              className="w-full h-9 pl-8 pr-3 text-xs bg-slate-50/70 border border-slate-200 rounded-xs focus:bg-white focus:outline-none focus:border-slate-900 transition-colors"
             />
           </div>
-          <div className="text-[11px] text-slate-500 font-mono">
-            Showing {filteredInvoices.length} invoices
+
+          <select
+            aria-label="Filter by customer"
+            value={customerFilter}
+            onChange={(e) => {
+              setCustomerFilter(e.target.value);
+              setPage(1);
+            }}
+            className="h-9 w-full sm:w-44 px-2.5 text-xs bg-slate-50/70 border border-slate-200 rounded-xs text-slate-800 focus:bg-white focus:outline-none focus:border-slate-900 truncate transition-colors"
+          >
+            <option value="">All Customers</option>
+            {customerFilterOptions.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter by date period"
+            value={datePeriod}
+            onChange={(e) => {
+              setDatePeriod(e.target.value as DatePeriodFilter);
+              setPage(1);
+            }}
+            className="h-9 w-full sm:w-36 px-2.5 text-xs bg-slate-50/70 border border-slate-200 rounded-xs text-slate-800 focus:bg-white focus:outline-none focus:border-slate-900 transition-colors"
+          >
+            {DATE_PERIOD_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+
+          <div className="relative w-full sm:w-48">
+            <ArrowUpDown size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            <select
+              aria-label="Sort invoices"
+              value={sortBy}
+              onChange={(e) => {
+                setSortBy(e.target.value as SortOption);
+                setPage(1);
+              }}
+              className="h-9 w-full pl-8 pr-2.5 text-xs bg-slate-50/70 border border-slate-200 rounded-xs text-slate-800 focus:bg-white focus:outline-none focus:border-slate-900 transition-colors"
+            >
+              {SORT_OPTIONS('Customer', 'Invoice No').map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
           </div>
+
+          {(searchQuery || customerFilter || datePeriod !== 'ALL' || sortBy !== 'date-desc') && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setCustomerFilter('');
+                setDatePeriod('ALL');
+                setSortBy('date-desc');
+                setPage(1);
+              }}
+              className="h-9 px-2.5 text-xs font-medium text-slate-600 hover:text-slate-950 hover:bg-slate-100 border border-slate-200 rounded-xs inline-flex items-center gap-1 transition-colors"
+              title="Reset filters"
+            >
+              <RotateCcw size={12} />
+              <span>Reset</span>
+            </button>
+          )}
         </div>
       </div>
 

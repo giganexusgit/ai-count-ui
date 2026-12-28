@@ -16,16 +16,25 @@ export const CompactTemplate: React.FC<TemplateProps> = ({ data, calculations })
       <div>
         {/* Compact Top Header */}
         <div className="border-b border-neutral-900 pb-2 mb-2 flex justify-between items-start">
-          <div>
-            <div className="text-[8.5px] uppercase text-neutral-500 font-bold">GST TAX INVOICE</div>
-            <h1 className="text-sm font-bold text-neutral-950 uppercase font-sans">
-              {business.name || 'ACME INDUSTRIES PVT LTD'}
-            </h1>
+          <div className="flex items-start gap-2.5">
+            {business.showLogoOnDocuments !== false && business.logoUrl && (
+              <img
+                src={business.logoUrl}
+                alt={business.name || 'Company Logo'}
+                className="max-h-10 w-auto object-contain shrink-0"
+              />
+            )}
+            <div>
+              <div className="text-[8.5px] uppercase text-neutral-500 font-bold">GST TAX INVOICE</div>
+              <h1 className="text-sm font-bold text-neutral-950 uppercase font-sans">
+                {business.name || 'ACME INDUSTRIES PVT LTD'}
+              </h1>
             <div className="text-[9.5px] text-neutral-700">
               {business.address}, {business.city}, {business.state}
             </div>
             <div className="text-[9px] text-neutral-600">
               GSTIN: <strong>{business.gstin}</strong> | PAN: {business.pan} | Ph: {business.phone}
+            </div>
             </div>
           </div>
 

@@ -16,13 +16,22 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, calculations })
       <div>
         {/* Minimal Swiss Top Navigation Header */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-baseline border-b border-neutral-900 pb-4 mb-8">
-          <div>
-            <span className="text-[10px] font-mono tracking-widest uppercase text-neutral-400 block mb-1">
-              INVOICE / TAX MEMORANDUM
-            </span>
-            <h1 className="text-2xl font-bold tracking-tight text-neutral-950 uppercase font-sans">
-              {business.name || 'ACME INDUSTRIES PVT LTD'}
-            </h1>
+          <div className="flex items-center gap-3">
+            {business.showLogoOnDocuments !== false && business.logoUrl && (
+              <img
+                src={business.logoUrl}
+                alt={business.name || 'Company Logo'}
+                className="max-h-11 w-auto object-contain shrink-0"
+              />
+            )}
+            <div>
+              <span className="text-[10px] font-mono tracking-widest uppercase text-neutral-400 block mb-1">
+                INVOICE / TAX MEMORANDUM
+              </span>
+              <h1 className="text-2xl font-bold tracking-tight text-neutral-950 uppercase font-sans">
+                {business.name || 'ACME INDUSTRIES PVT LTD'}
+              </h1>
+            </div>
           </div>
           <div className="text-left sm:text-right mt-2 sm:mt-0 font-mono">
             <div className="text-lg font-bold text-neutral-950">#{metadata.invoiceNumber}</div>

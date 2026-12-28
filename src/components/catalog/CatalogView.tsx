@@ -628,21 +628,64 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
 
   /* ------------------------- RENDER ------------------------- */
 
-  const q = searchQuery.toLowerCase();
+  const q = searchQuery.trim().toLowerCase();
+  const brandFilterOptions = React.useMemo(() => {
+    const map = new Map<string, { value: string; label: string; matchName: string }>();
+    if (brandManagementEnabled) {
+      for (const b of brandsState.items) {
+        const key = b.name.trim().toLowerCase();
+        if (key && !map.has(key)) {
+          map.set(key, { value: b.id, label: b.name.trim(), matchName: key });
+        }
+      }
+    }
+    for (const p of productsState.items) {
+      const raw = (p.brandName ?? p.brand?.name ?? '').trim();
+      const key = raw.toLowerCase();
+      if (key && !map.has(key)) {
+        map.set(key, { value: `name:${key}`, label: raw, matchName: key });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.label.localeCompare(b.label));
+  }, [brandManagementEnabled, brandsState.items, productsState.items]);
+
+  const selectedCategoryName = React.useMemo(() => {
+    if (!filterCategoryId) return '';
+    return (categoriesState.list.find((c) => c.id === filterCategoryId)?.name ?? '')
+      .trim()
+      .toLowerCase();
+  }, [categoriesState.list, filterCategoryId]);
+
+  const selectedBrandOption = React.useMemo(
+    () => brandFilterOptions.find((o) => o.value === filterBrandId),
+    [brandFilterOptions, filterBrandId],
+  );
+
   const filteredProducts = productsState.items.filter((p) => {
+    const prodName = (p.name ?? '').toLowerCase();
+    const prodBrand = (p.brandName ?? p.brand?.name ?? '').toLowerCase();
     const matchesSearch =
       !q ||
-      p.name.toLowerCase().includes(q) ||
+      prodName.includes(q) ||
       (p.sku ?? '').toLowerCase().includes(q) ||
       (p.hsn ?? '').toLowerCase().includes(q) ||
-      (p.brandName ?? '').toLowerCase().includes(q) ||
+      prodBrand.includes(q) ||
       (p.tyreSize ?? '').toLowerCase().includes(q) ||
       (p.pattern ?? '').toLowerCase().includes(q) ||
       (p.manufacturerProductCode ?? '').toLowerCase().includes(q) ||
       (p.materialCode ?? '').toLowerCase().includes(q) ||
       (p.liSi ?? '').toLowerCase().includes(q);
-    const matchesCat = !filterCategoryId || p.categoryId === filterCategoryId;
-    const matchesBrand = !filterBrandId || p.brandId === filterBrandId;
+    const matchesCat =
+      !filterCategoryId ||
+      p.categoryId === filterCategoryId ||
+      (Boolean(selectedCategoryName) &&
+        (prodBrand === selectedCategoryName || prodName.includes(selectedCategoryName)));
+    const matchesBrand =
+      !filterBrandId ||
+      p.brandId === filterBrandId ||
+      (Boolean(selectedBrandOption) &&
+        (prodBrand === selectedBrandOption.matchName ||
+          prodName.includes(selectedBrandOption.matchName)));
     const matchesLowStock =
       !lowStockOnly ||
       (p.isActivated !== false &&
@@ -667,9 +710,18 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
       (!q || (a.name ?? '').toLowerCase().includes(q) || (a.code ?? '').toLowerCase().includes(q)) &&
       (!filterAccountType || (a.accountType ?? '').toUpperCase() === filterAccountType),
   );
-  const filteredMovements = inventoryState.movements.filter(
-    (m) => !filterMovementType || m.movementType === filterMovementType,
-  );
+  const filteredMovements = inventoryState.movements.filter((m) => {
+    if (filterMovementType && m.movementType !== filterMovementType) return false;
+    if (!q) return true;
+    const prod =
+      m.product ?? productsState.items.find((p) => p.id === m.productId);
+    return (
+      (prod?.name ?? '').toLowerCase().includes(q) ||
+      (prod?.sku ?? '').toLowerCase().includes(q) ||
+      (m.movementType ?? '').toLowerCase().includes(q) ||
+      (m.notes ?? '').toLowerCase().includes(q)
+    );
+  });
 
   const paginatedProducts = paginateItems(filteredProducts, page, pageSize);
   const paginatedBrands = paginateItems(filteredBrands, page, pageSize);
@@ -926,6 +978,7 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
                   setPage(1);
+                  setMovementsPage(1);
                 }}
                 className="w-full pl-9 pr-4 py-2 text-xs border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
               />
@@ -967,11 +1020,14 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
               </select>
             )}
 
-            {activeTab === 'products' && (
+            {(activeTab === 'products' || activeTab === 'inventory') && (
               <>
                 <select
                   value={filterCategoryId}
-                  onChange={(e) => setFilterCategoryId(e.target.value)}
+                  onChange={(e) => {
+                    setFilterCategoryId(e.target.value);
+                    setPage(1);
+                  }}
                   className="text-xs px-3 py-2 border border-slate-300 rounded-xs bg-white focus:outline-none focus:border-slate-900"
                 >
                   <option value="">All Categories</option>
@@ -982,16 +1038,19 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
                   ))}
                 </select>
 
-                {brandManagementEnabled && (
+                {brandFilterOptions.length > 0 && (
                   <select
                     value={filterBrandId}
-                    onChange={(e) => setFilterBrandId(e.target.value)}
+                    onChange={(e) => {
+                      setFilterBrandId(e.target.value);
+                      setPage(1);
+                    }}
                     className="text-xs px-3 py-2 border border-slate-300 rounded-xs bg-white focus:outline-none focus:border-slate-900"
                   >
                     <option value="">All Brands</option>
-                    {brandsState.items.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name}
+                    {brandFilterOptions.map((b) => (
+                      <option key={b.value} value={b.value}>
+                        {b.label}
                       </option>
                     ))}
                   </select>
@@ -1001,7 +1060,10 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
                   <input
                     type="checkbox"
                     checked={lowStockOnly}
-                    onChange={(e) => setLowStockOnly(e.target.checked)}
+                    onChange={(e) => {
+                      setLowStockOnly(e.target.checked);
+                      setPage(1);
+                    }}
                   />
                   <span>Low Stock Only</span>
                 </label>
@@ -1010,41 +1072,6 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {activeTab === 'categories' && (
-              <select
-                value={filterCategoryType}
-                onChange={(e) => {
-                  setFilterCategoryType(e.target.value);
-                  setPage(1);
-                }}
-                className="text-xs px-3 py-2 border border-slate-300 rounded-xs bg-white focus:outline-none focus:border-slate-900"
-              >
-                <option value="">All Types</option>
-                {CATEGORY_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
-            )}
-
-            {activeTab === 'accounts' && (
-              <select
-                value={filterAccountType}
-                onChange={(e) => {
-                  setFilterAccountType(e.target.value);
-                  setPage(1);
-                }}
-                className="text-xs px-3 py-2 border border-slate-300 rounded-xs bg-white focus:outline-none focus:border-slate-900"
-              >
-                <option value="">All Account Types</option>
-                {ACCOUNT_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
-            )}
 
             {selectedIds.length > 0 && activeTab !== 'inventory' && (
               <div className="flex items-center gap-2 mr-1">

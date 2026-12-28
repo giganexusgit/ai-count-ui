@@ -170,6 +170,10 @@ const organizationsSlice = createSlice({
       .addCase(fetchCurrentOrganization.fulfilled, (state, action) => {
         state.currentStatus = 'succeeded';
         state.currentOrganization = action.payload;
+        const idx = state.items.findIndex((o) => o.id === action.payload.id);
+        if (idx >= 0) {
+          state.items[idx] = { ...state.items[idx], ...action.payload };
+        }
         if (state.activeOrganizationId !== action.payload.id) {
           state.activeOrganizationId = action.payload.id;
           setActiveOrganizationId(action.payload.id);

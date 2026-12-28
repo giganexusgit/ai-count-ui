@@ -1,13 +1,20 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Plus,
   Save,
   AlertCircle,
+  Upload,
+  Trash2,
+  Image as ImageIcon,
+  Loader2,
+  X,
 } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { fetchCurrentOrganization } from '../../features/organizations/organizationsSlice';
+import { organizationsApi } from '../../api/organizationsApi';
+import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 
 interface SettingsViewProps {
   navigate: (route: string) => void;
@@ -43,6 +50,144 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
   const [branch, setBranch] = useState(currentOrg?.branch || '');
   const [upiId, setUpiId] = useState(currentOrg?.upiId || '');
   const [savedSuccess, setSavedSuccess] = useState(false);
+
+  // Company Branding State
+  const logoInputRef = useRef<HTMLInputElement>(null);
+  const [brandingLogoUrl, setBrandingLogoUrl] = useState<string | null>(
+    currentOrg?.logoUrl || null,
+  );
+  const [showLogoOnDocuments, setShowLogoOnDocuments] = useState<boolean>(
+    currentOrg?.showLogoOnDocuments ?? true,
+  );
+  const [pendingLogoFile, setPendingLogoFile] = useState<File | null>(null);
+  const [pendingPreviewUrl, setPendingPreviewUrl] = useState<string | null>(null);
+  const [brandingLoading, setBrandingLoading] = useState(false);
+  const [brandingUploading, setBrandingUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number>(0);
+  const [brandingSuccess, setBrandingSuccess] = useState('');
+  const [brandingError, setBrandingError] = useState('');
+
+  useEffect(() => {
+    if (!currentOrg?.id) return;
+    let active = true;
+    setBrandingLoading(true);
+    setPendingLogoFile(null);
+    setPendingPreviewUrl(null);
+    setBrandingError('');
+    setBrandingSuccess('');
+    void organizationsApi
+      .getBranding()
+      .then((res) => {
+        if (!active) return;
+        setBrandingLogoUrl(res.logoUrl || null);
+        setShowLogoOnDocuments(res.showLogoOnDocuments);
+      })
+      .catch(() => {
+        if (!active) return;
+        setBrandingLogoUrl(currentOrg.logoUrl || null);
+        setShowLogoOnDocuments(currentOrg.showLogoOnDocuments ?? true);
+      })
+      .finally(() => {
+        if (active) setBrandingLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentOrg?.id]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingPreviewUrl) {
+        URL.revokeObjectURL(pendingPreviewUrl);
+      }
+    };
+  }, [pendingPreviewUrl]);
+
+  const handleSelectLogoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setBrandingError('');
+    setBrandingSuccess('');
+
+    const allowedTypes = ['image/png', 'image/jpeg', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) {
+      setBrandingError('Unsupported file format. Please choose a PNG, JPG, JPEG, or WebP image.');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setBrandingError('File size exceeds the 2 MB limit.');
+      return;
+    }
+
+    if (pendingPreviewUrl) {
+      URL.revokeObjectURL(pendingPreviewUrl);
+    }
+    setPendingLogoFile(file);
+    setPendingPreviewUrl(URL.createObjectURL(file));
+  };
+
+  const handleSaveBranding = async () => {
+    if (brandingUploading) return;
+    setBrandingUploading(true);
+    setUploadProgress(0);
+    setBrandingError('');
+    setBrandingSuccess('');
+
+    try {
+      let latestUrl = brandingLogoUrl;
+      if (pendingLogoFile) {
+        const uploaded = await organizationsApi.uploadBrandingLogo(
+          pendingLogoFile,
+          (pct) => setUploadProgress(pct),
+        );
+        latestUrl = uploaded.logoUrl || null;
+        setBrandingLogoUrl(latestUrl);
+        if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
+        setPendingLogoFile(null);
+        setPendingPreviewUrl(null);
+      }
+
+      const updated = await organizationsApi.updateBranding({
+        showLogoOnDocuments,
+      });
+      setBrandingLogoUrl(updated.logoUrl || latestUrl || null);
+      setShowLogoOnDocuments(updated.showLogoOnDocuments);
+      await dispatch(fetchCurrentOrganization({ force: true })).unwrap();
+      setBrandingSuccess('Company branding settings saved.');
+    } catch (err) {
+      setBrandingError(getApiErrorMessage(err, 'Failed to save company branding.'));
+    } finally {
+      setBrandingUploading(false);
+      setUploadProgress(0);
+    }
+  };
+
+  const handleRemoveLogo = async () => {
+    if (brandingUploading) return;
+    if (pendingLogoFile) {
+      if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
+      setPendingLogoFile(null);
+      setPendingPreviewUrl(null);
+      return;
+    }
+    if (!window.confirm('Remove the company logo for this business?')) return;
+
+    setBrandingUploading(true);
+    setBrandingError('');
+    setBrandingSuccess('');
+    try {
+      await organizationsApi.deleteBrandingLogo();
+      setBrandingLogoUrl(null);
+      await dispatch(fetchCurrentOrganization({ force: true })).unwrap();
+      setBrandingSuccess('Company logo removed.');
+    } catch (err) {
+      setBrandingError(getApiErrorMessage(err, 'Failed to remove company logo.'));
+    } finally {
+      setBrandingUploading(false);
+    }
+  };
   const [isSubmittingProfile, setIsSubmittingProfile] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
 
@@ -175,7 +320,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
 
         {/* Tab 1: Organization Profile */}
         {activeTab === 'profile' && (
-          <form onSubmit={handleSaveProfile} className="pt-6 max-w-2xl space-y-4 text-xs">
+          <div className="pt-6 max-w-2xl space-y-8 text-xs">
+          <form onSubmit={handleSaveProfile} className="space-y-4">
             {savedSuccess && (
               <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xs flex items-center gap-2">
                 <CheckCircle2 size={16} className="text-emerald-700" />
@@ -439,6 +585,158 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
               </button>
             </div>
           </form>
+
+          {/* Company Branding Section */}
+          <div className="border border-slate-200 rounded-xs p-5 bg-slate-50/60 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-950 flex items-center gap-2">
+                  <ImageIcon size={15} />
+                  <span>Company Branding</span>
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Upload a logo for <strong>{currentOrg?.name || 'this business'}</strong> (PNG, JPG, JPEG, WebP • Max 2 MB).
+                </p>
+              </div>
+              {brandingLoading && (
+                <Loader2 size={14} className="animate-spin text-slate-400" />
+              )}
+            </div>
+
+            {brandingSuccess && (
+              <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xs flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2">
+                  <CheckCircle2 size={14} className="text-emerald-700 shrink-0" />
+                  <span>{brandingSuccess}</span>
+                </span>
+                <button type="button" onClick={() => setBrandingSuccess('')} className="p-0.5">
+                  <X size={13} />
+                </button>
+              </div>
+            )}
+
+            {brandingError && (
+              <div className="p-2.5 bg-red-50 border border-red-200 text-red-800 rounded-xs flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2">
+                  <AlertCircle size={14} className="text-red-600 shrink-0" />
+                  <span>{brandingError}</span>
+                </span>
+                <button type="button" onClick={() => setBrandingError('')} className="p-0.5">
+                  <X size={13} />
+                </button>
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
+              {/* Logo Preview Box (supports transparent PNGs & preserves aspect ratio) */}
+              <div className="w-36 h-24 border border-dashed border-slate-300 rounded-xs bg-white flex items-center justify-center p-2 shrink-0 overflow-hidden">
+                {pendingPreviewUrl || brandingLogoUrl ? (
+                  <img
+                    src={pendingPreviewUrl || brandingLogoUrl || ''}
+                    alt={currentOrg?.name || 'Company Logo'}
+                    className="max-h-full max-w-full object-contain"
+                  />
+                ) : (
+                  <div className="text-center px-2">
+                    <div className="text-[11px] font-bold text-slate-700 uppercase leading-tight line-clamp-2">
+                      {currentOrg?.name || 'No Logo'}
+                    </div>
+                    <div className="text-[10px] font-mono text-slate-400 mt-0.5">
+                      Fallback header
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex-1 space-y-2.5">
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
+                  onChange={handleSelectLogoFile}
+                  className="hidden"
+                />
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={brandingUploading}
+                    onClick={() => logoInputRef.current?.click()}
+                    className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 disabled:opacity-50 text-slate-800 rounded-xs font-medium inline-flex items-center gap-1.5"
+                  >
+                    <Upload size={13} />
+                    <span>
+                      {pendingLogoFile || brandingLogoUrl ? 'Change Logo' : 'Upload Company Logo'}
+                    </span>
+                  </button>
+
+                  {(pendingLogoFile || brandingLogoUrl) && (
+                    <button
+                      type="button"
+                      disabled={brandingUploading}
+                      onClick={() => void handleRemoveLogo()}
+                      className="px-3 py-1.5 bg-white border border-red-300 hover:bg-red-50 disabled:opacity-50 text-red-700 rounded-xs font-medium inline-flex items-center gap-1.5"
+                    >
+                      <Trash2 size={13} />
+                      <span>{pendingLogoFile ? 'Discard Preview' : 'Remove Logo'}</span>
+                    </button>
+                  )}
+                </div>
+
+                {pendingLogoFile && (
+                  <div className="text-[11px] font-mono text-amber-700">
+                    Selected: {pendingLogoFile.name} ({Math.round(pendingLogoFile.size / 1024)} KB) — click &quot;Save Branding Settings&quot; to apply.
+                  </div>
+                )}
+
+                {brandingUploading && uploadProgress > 0 && (
+                  <div className="w-full max-w-xs space-y-1">
+                    <div className="h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-slate-900 transition-all"
+                        style={{ width: `${uploadProgress}%` }}
+                      />
+                    </div>
+                    <div className="text-[10px] font-mono text-slate-500">
+                      Uploading... {uploadProgress}%
+                    </div>
+                  </div>
+                )}
+
+                <label className="inline-flex items-center gap-2 cursor-pointer text-slate-800 pt-1">
+                  <input
+                    type="checkbox"
+                    checked={showLogoOnDocuments}
+                    onChange={(e) => setShowLogoOnDocuments(e.target.checked)}
+                    className="rounded-xs border-slate-300"
+                  />
+                  <span>Show company logo on invoices &amp; business documents</span>
+                </label>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-slate-200 flex items-center justify-end">
+              <button
+                type="button"
+                disabled={brandingUploading}
+                onClick={() => void handleSaveBranding()}
+                className="bg-slate-950 hover:bg-slate-800 disabled:opacity-50 text-white font-semibold px-4 py-2 rounded-xs transition-colors inline-flex items-center gap-2"
+              >
+                {brandingUploading ? (
+                  <>
+                    <Loader2 size={13} className="animate-spin" />
+                    <span>Saving Branding...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save size={13} />
+                    <span>Save Branding Settings</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+          </div>
         )}
 
         {/* Tab 3: Chart of Accounts */}

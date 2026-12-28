@@ -54,6 +54,8 @@ export interface InvoiceBusinessDetails {
   ifscCode: string;
   branch: string;
   upiId?: string;
+  logoUrl?: string;
+  showLogoOnDocuments?: boolean;
 }
 
 export interface InvoiceCustomerDetails {
