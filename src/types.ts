@@ -39,6 +39,8 @@ export interface Organization {
   gstRegistrationDate?: string;
   brandManagementEnabled?: boolean;
   allowNegativeStock?: boolean;
+  creditNotesEnabled?: boolean;
+  debitNotesEnabled?: boolean;
   email: string;
   phone: string;
   bankName?: string;

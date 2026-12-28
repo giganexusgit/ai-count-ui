@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   LayoutDashboard,
   ArrowLeftRight,
@@ -17,6 +17,7 @@ import {
   Settings,
   ShieldCheck,
   // History,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   X,
@@ -43,6 +44,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const { currentUser, currentOrg, reviewItems } = useAccounting();
 
   const pendingReviewCount = reviewItems.filter((r) => r.status === 'Pending').length;
+  const [openMenus, setOpenMenus] = useState<Record<string, boolean>>(() => ({
+    '/sales': currentRoute.startsWith('/sales'),
+    '/purchases': currentRoute.startsWith('/purchases'),
+  }));
+
+  const toggleMenu = (key: string) => {
+    setOpenMenus((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   const navGroups: Array<{
     group: string;
@@ -52,6 +61,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: React.ComponentType<any>;
       badge?: string;
       count?: number;
+      children?: Array<{ label: string; route: string }>;
     }>;
   }> = [
     {
@@ -59,8 +69,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
       items: [
         { label: 'Dashboard', route: '/dashboard', icon: LayoutDashboard },
         { label: 'Transactions', route: '/transactions', icon: ArrowLeftRight },
-        { label: 'Sales', route: '/sales', icon: Receipt },
-        { label: 'Purchases', route: '/purchases', icon: ShoppingBag },
+        {
+          label: 'Sales',
+          route: '/sales',
+          icon: Receipt,
+          children: [
+            { label: 'New Invoice', route: '/sales/create-invoice' },
+            ...(currentOrg?.creditNotesEnabled !== false
+              ? [{ label: 'Credit Notes', route: '/sales/credit-notes' }]
+              : []),
+          ],
+        },
+        {
+          label: 'Purchase',
+          route: '/purchases',
+          icon: ShoppingBag,
+          children: [
+            { label: 'New Purchase Bill', route: '/purchases' },
+            ...(currentOrg?.debitNotesEnabled !== false
+              ? [{ label: 'Debit Notes', route: '/purchases/debit-notes' }]
+              : []),
+          ],
+        },
         { label: 'Expenses', route: '/expenses', icon: CreditCard },
         // { label: 'Banking', route: '/banking', icon: Building2 },
       ],
@@ -98,6 +128,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       group: 'System',
       items: [
         { label: 'Business Settings', route: '/settings/business', icon: Settings },
+        { label: 'Preferences › Modules', route: '/settings/preferences', icon: ShieldCheck },
         // { label: 'Audit Log', route: '/audit-log', icon: History },
       ],
     },
@@ -174,11 +205,31 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <ul className="space-y-0.5">
                 {group.items.map((item) => {
                   const Icon = item.icon;
-                  const isActive = currentRoute === item.route || (item.route !== '/dashboard' && currentRoute.startsWith(item.route));
+                  const hasChildren = Boolean(item.children && item.children.length > 0);
+                  const isOpen = Boolean(openMenus[item.route]);
+                  const isActive =
+                    item.route === '/sales'
+                      ? currentRoute === '/sales' ||
+                        currentRoute === '/sales/invoices' ||
+                        currentRoute === '/sales/create-invoice' ||
+                        currentRoute === '/sales/credit-notes'
+                      : item.route === '/purchases'
+                        ? currentRoute === '/purchases' ||
+                          currentRoute === '/purchases/bills' ||
+                          currentRoute === '/purchases/debit-notes'
+                        : currentRoute === item.route ||
+                          (item.route !== '/dashboard' && currentRoute.startsWith(item.route));
                   return (
                     <li key={`m-${item.route}`}>
                       <button
-                        onClick={() => handleNavClick(item.route)}
+                        onClick={() => {
+                          if (hasChildren) {
+                            toggleMenu(item.route);
+                            navigate(item.route);
+                          } else {
+                            handleNavClick(item.route);
+                          }
+                        }}
                         className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs transition-colors text-left rounded-xs ${
                           isActive
                             ? 'bg-neutral-100 border-l-2 border-neutral-900 font-semibold text-neutral-900'
@@ -192,17 +243,42 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           }`}
                         />
                         <span className="truncate flex-1">{item.label}</span>
-                        {item.count !== undefined && (
-                          <span className="px-1.5 py-0.5 bg-neutral-900 text-white text-[10px] font-mono rounded-full font-bold">
-                            {item.count}
-                          </span>
-                        )}
-                        {item.badge && (
-                          <span className="px-1 py-0.2 text-[9px] font-mono uppercase bg-neutral-200 text-neutral-700">
-                            {item.badge}
-                          </span>
+                        {hasChildren && (
+                          <ChevronDown
+                            size={14}
+                            className={`shrink-0 text-neutral-400 transition-transform duration-200 ease-in-out ${
+                              isOpen ? 'rotate-180' : ''
+                            }`}
+                          />
                         )}
                       </button>
+                      {hasChildren && (
+                        <div
+                          className={`grid transition-[grid-template-rows,opacity] duration-200 ease-in-out ${
+                            isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                          }`}
+                        >
+                          <ul className="overflow-hidden mt-0.5 ml-6 pl-2.5 border-l border-neutral-200 space-y-0.5">
+                            {item.children!.map((sub) => {
+                              const subActive = currentRoute === sub.route;
+                              return (
+                                <li key={`m-sub-${sub.route}`}>
+                                  <button
+                                    onClick={() => handleNavClick(sub.route)}
+                                    className={`w-full text-left px-2.5 py-1.5 text-xs rounded-xs transition-colors ${
+                                      subActive
+                                        ? 'font-semibold text-neutral-950 bg-neutral-100'
+                                        : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-50'
+                                    }`}
+                                  >
+                                    {sub.label}
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      )}
                     </li>
                   );
                 })}
@@ -328,11 +404,31 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <ul className="space-y-0.5">
                 {group.items.map((item) => {
                   const Icon = item.icon;
-                  const isActive = currentRoute === item.route || (item.route !== '/dashboard' && currentRoute.startsWith(item.route));
+                  const hasChildren = Boolean(item.children && item.children.length > 0);
+                  const isOpen = Boolean(openMenus[item.route]);
+                  const isActive =
+                    item.route === '/sales'
+                      ? currentRoute === '/sales' ||
+                        currentRoute === '/sales/invoices' ||
+                        currentRoute === '/sales/create-invoice' ||
+                        currentRoute === '/sales/credit-notes'
+                      : item.route === '/purchases'
+                        ? currentRoute === '/purchases' ||
+                          currentRoute === '/purchases/bills' ||
+                          currentRoute === '/purchases/debit-notes'
+                        : currentRoute === item.route ||
+                          (item.route !== '/dashboard' && currentRoute.startsWith(item.route));
                   return (
                     <li key={item.route}>
                       <button
-                        onClick={() => navigate(item.route)}
+                        onClick={() => {
+                          if (hasChildren && !collapsed) {
+                            toggleMenu(item.route);
+                            navigate(item.route);
+                          } else {
+                            navigate(item.route);
+                          }
+                        }}
                         id={`nav-link-${item.route.replace(/[\/]/g, '-')}`}
                         className={`w-full flex items-center gap-2.5 py-2 text-xs transition-colors text-left group ${
                           isActive
@@ -354,6 +450,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             <span className="truncate flex-1 whitespace-nowrap">
                               {item.label}
                             </span>
+                            {hasChildren && (
+                              <ChevronDown
+                                size={14}
+                                className={`shrink-0 text-neutral-400 transition-transform duration-200 ease-in-out ${
+                                  isOpen ? 'rotate-180' : ''
+                                }`}
+                              />
+                            )}
                             {item.count !== undefined && (
                               <span className="ml-2 text-[10px] bg-red-100 text-red-700 px-1.5 py-0.5 rounded-full font-bold shrink-0">
                                 {item.count}
@@ -367,6 +471,33 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           </>
                         )}
                       </button>
+                      {hasChildren && !collapsed && (
+                        <div
+                          className={`grid transition-[grid-template-rows,opacity] duration-200 ease-in-out ${
+                            isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                          }`}
+                        >
+                          <ul className="overflow-hidden mt-0.5 ml-6 pl-2.5 border-l border-neutral-200 space-y-0.5">
+                            {item.children!.map((sub) => {
+                              const subActive = currentRoute === sub.route;
+                              return (
+                                <li key={`sub-${sub.route}`}>
+                                  <button
+                                    onClick={() => navigate(sub.route)}
+                                    className={`w-full text-left px-2.5 py-1.5 text-xs rounded-xs transition-colors ${
+                                      subActive
+                                        ? 'font-semibold text-neutral-950 bg-neutral-100'
+                                        : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-50'
+                                    }`}
+                                  >
+                                    {sub.label}
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      )}
                     </li>
                   );
                 })}

@@ -543,7 +543,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
 
       {/* Scrollable Invoices Table with Visible Vertical Scrollbar */}
       <div className="bg-white border border-slate-200 rounded-xs overflow-hidden shadow-2xs">
-        <div className="overflow-x-auto max-h-[175px] sm:max-h-[195px] overflow-y-scroll visible-table-scrollbar">
+        <div className="overflow-x-auto">
           <table className="w-full text-left swiss-table border-collapse text-xs">
             <thead className="sticky top-0 bg-slate-100 z-10 shadow-2xs border-b border-slate-200">
               <tr>

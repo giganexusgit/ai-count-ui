@@ -642,13 +642,60 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
       (p.materialCode ?? '').toLowerCase().includes(q) ||
       (p.liSi ?? '').toLowerCase().includes(q);
     const matchesCat = !filterCategoryId || p.categoryId === filterCategoryId;
-    const matchesBrand = !filterBrandId || p.brandId === filterBrandId;
+    const resolvedBrand = p.brand?.name || p.brandName || '';
+    const matchesBrand =
+      !filterBrandId ||
+      (filterBrandId === '__UNBRANDED__'
+        ? !p.brandId && !resolvedBrand
+        : p.brandId === filterBrandId || resolvedBrand === filterBrandId);
     const matchesLowStock =
       !lowStockOnly ||
       (p.isActivated !== false &&
         Number(p.currentStock ?? 0) <= Number(p.lowStockThreshold ?? 5));
     return matchesSearch && matchesCat && matchesBrand && matchesLowStock;
   });
+
+  const brandFilterOptions = React.useMemo(() => {
+    const names = new Set<string>();
+    brandsState.items.forEach((b) => {
+      if (b.name?.trim()) names.add(b.name.trim());
+    });
+    productsState.items.forEach((p) => {
+      const bn = (p.brand?.name || p.brandName || '').trim();
+      if (bn) names.add(bn);
+    });
+    return Array.from(names).sort((a, b) => a.localeCompare(b));
+  }, [brandsState.items, productsState.items]);
+
+  const stockByBrand = React.useMemo(() => {
+    const map = new Map<
+      string,
+      { brandName: string; productCount: number; totalStock: number; lowStockCount: number; stockValue: number }
+    >();
+    for (const p of productsState.items) {
+      const brandName = (p.brand?.name || p.brandName || '').trim() || 'Unbranded';
+      const stock = Number(p.currentStock ?? 0);
+      const threshold = Number(p.lowStockThreshold ?? 5);
+      const unitCost = Number(p.purchasePrice ?? p.salePrice ?? p.rate ?? 0);
+      const prev = map.get(brandName) ?? {
+        brandName,
+        productCount: 0,
+        totalStock: 0,
+        lowStockCount: 0,
+        stockValue: 0,
+      };
+      prev.productCount += 1;
+      prev.totalStock += stock;
+      if (p.isActivated !== false && stock <= threshold) {
+        prev.lowStockCount += 1;
+      }
+      prev.stockValue += stock * unitCost;
+      map.set(brandName, prev);
+    }
+    return Array.from(map.values()).sort(
+      (a, b) => b.totalStock - a.totalStock || b.productCount - a.productCount || a.brandName.localeCompare(b.brandName),
+    );
+  }, [productsState.items]);
   const lowStockCount = productsState.items.filter(
     (p) =>
       p.isActivated !== false &&
@@ -967,41 +1014,51 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
               </select>
             )}
 
-            {activeTab === 'products' && (
+            {(activeTab === 'products' || activeTab === 'inventory') && (
               <>
-                <select
-                  value={filterCategoryId}
-                  onChange={(e) => setFilterCategoryId(e.target.value)}
-                  className="text-xs px-3 py-2 border border-slate-300 rounded-xs bg-white focus:outline-none focus:border-slate-900"
-                >
-                  <option value="">All Categories</option>
-                  {categoriesState.list.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-
-                {brandManagementEnabled && (
+                {activeTab === 'products' && (
                   <select
-                    value={filterBrandId}
-                    onChange={(e) => setFilterBrandId(e.target.value)}
+                    value={filterCategoryId}
+                    onChange={(e) => {
+                      setFilterCategoryId(e.target.value);
+                      setPage(1);
+                    }}
                     className="text-xs px-3 py-2 border border-slate-300 rounded-xs bg-white focus:outline-none focus:border-slate-900"
                   >
-                    <option value="">All Brands</option>
-                    {brandsState.items.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name}
+                    <option value="">All Categories</option>
+                    {categoriesState.list.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
                       </option>
                     ))}
                   </select>
                 )}
 
+                <select
+                  value={filterBrandId}
+                  onChange={(e) => {
+                    setFilterBrandId(e.target.value);
+                    setPage(1);
+                  }}
+                  className="text-xs px-3 py-2 border border-slate-300 rounded-xs bg-white focus:outline-none focus:border-slate-900"
+                >
+                  <option value="">All Brands</option>
+                  {brandFilterOptions.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                  <option value="__UNBRANDED__">Unbranded</option>
+                </select>
+
                 <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 px-2.5 py-2 border border-slate-200 rounded-xs cursor-pointer bg-slate-50">
                   <input
                     type="checkbox"
                     checked={lowStockOnly}
-                    onChange={(e) => setLowStockOnly(e.target.checked)}
+                    onChange={(e) => {
+                      setLowStockOnly(e.target.checked);
+                      setPage(1);
+                    }}
                   />
                   <span>Low Stock Only</span>
                 </label>
@@ -1206,10 +1263,76 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
             </div>
           </div>
 
+          {/* Stock by Brand Summary */}
+          <div className="bg-white border border-slate-200 rounded-xs p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-xs font-bold uppercase font-mono text-slate-800">
+                  Stock by Brand
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Click a brand card to filter the stock list below
+                </p>
+              </div>
+              {filterBrandId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterBrandId('');
+                    setPage(1);
+                  }}
+                  className="text-[11px] font-mono font-semibold text-slate-700 hover:text-slate-950 underline"
+                >
+                  Show All Brands
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+              {stockByBrand.map((b) => {
+                const filterVal = b.brandName === 'Unbranded' ? '__UNBRANDED__' : b.brandName;
+                const isActive = filterBrandId === filterVal;
+                return (
+                  <button
+                    key={b.brandName}
+                    type="button"
+                    onClick={() => {
+                      setFilterBrandId(isActive ? '' : filterVal);
+                      setPage(1);
+                    }}
+                    className={`text-left p-3 rounded-xs border transition-colors ${
+                      isActive
+                        ? 'border-slate-950 bg-slate-950 text-white'
+                        : 'border-slate-200 bg-slate-50/70 hover:bg-slate-100 text-slate-900'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-xs font-bold truncate">{b.brandName}</span>
+                      {b.lowStockCount > 0 && (
+                        <span
+                          className={`text-[10px] font-mono px-1.5 py-0.5 rounded-xs ${
+                            isActive ? 'bg-amber-400 text-slate-950' : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {b.lowStockCount} low
+                        </span>
+                      )}
+                    </div>
+                    <div className={`text-lg font-bold font-mono mt-1 ${isActive ? 'text-white' : 'text-slate-950'}`}>
+                      {b.totalStock} <span className="text-[10px] font-normal opacity-75">units</span>
+                    </div>
+                    <div className={`text-[10px] font-mono mt-0.5 ${isActive ? 'text-slate-300' : 'text-slate-500'}`}>
+                      {b.productCount} SKUs • {formatINR(b.stockValue)}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="bg-white border border-slate-200 rounded-xs overflow-hidden">
             <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
               <h3 className="text-xs font-bold uppercase font-mono text-slate-800">
-                Current Stock Levels
+                Current Stock Levels {filterBrandId ? `— ${filterBrandId === '__UNBRANDED__' ? 'Unbranded' : filterBrandId}` : ''}
               </h3>
             </div>
             <div className="overflow-x-auto">
@@ -1217,6 +1340,7 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
                 <thead>
                   <tr>
                     <th className="min-w-[240px]">Product</th>
+                    <th className="min-w-[110px]">Brand</th>
                     <th className="min-w-[120px]">SKU</th>
                     <th className="text-right w-28 whitespace-nowrap">Opening</th>
                     <th className="text-right w-28 whitespace-nowrap">Current</th>
@@ -1230,6 +1354,9 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
                     return (
                       <tr key={p.id} className="hover:bg-slate-50">
                         <td className="text-xs font-semibold text-slate-950">{p.name}</td>
+                        <td className="text-xs font-mono text-slate-700">
+                          {p.brand?.name || p.brandName || '—'}
+                        </td>
                         <td className="text-xs font-mono text-slate-500">{p.sku ?? '—'}</td>
                         <td className="text-right text-xs font-mono text-slate-600">
                           {Number(p.openingStock ?? 0)}
@@ -1435,7 +1562,7 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
                 ))}
                 {filteredBrands.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="py-8 text-center text-xs text-slate-500 font-mono">
+                    <td colSpan={5} className="py-8 text-center text-xs text-slate-500 font-mono">
                       No brands found. Use “Add Brand” to create one.
                     </td>
                   </tr>
