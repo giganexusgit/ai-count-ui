@@ -117,8 +117,19 @@ export const TopNav: React.FC<TopNavProps> = ({
         return { title: 'AI Review Queue & Anomalies', category: 'Quality Control' };
       case '/insights':
         return { title: 'Financial Intelligence & Insights', category: 'Analytics' };
+      case '/sales/invoices':
+        return { title: 'Sales & Invoicing', category: 'Receivables' };
+      case '/sales/credit-notes':
+        return { title: 'Sales Credit Notes', category: 'Sales' };
+      case '/purchases/bills':
+        return { title: 'Purchases & Vendor Bills', category: 'Payables' };
+      case '/purchases/debit-notes':
+        return { title: 'Purchases Debit Notes', category: 'Purchases' };
       case '/settings/business':
         return { title: 'Business Profile & Tax Settings', category: 'System' };
+      case '/settings/preferences':
+      case '/settings/modules':
+        return { title: 'Preferences & Modules', category: 'System' };
       // case '/audit-log':
       //   return { title: 'Audit Trail & Event Log', category: 'Governance' };
       default:

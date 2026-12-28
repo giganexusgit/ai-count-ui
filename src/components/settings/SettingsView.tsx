@@ -25,7 +25,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
   const dispatch = useAppDispatch();
   const { currentStatus, error: orgError } = useAppSelector((state) => state.organizations);
 
-  const [activeTab, setActiveTab] = useState<'profile' | 'coa' | 'integrations'>('profile');
+  const [activeTab, setActiveTab] = useState<'profile' | 'preferences' | 'coa' | 'integrations'>(() => {
+    const p = window.location.pathname;
+    return p === '/settings/preferences' || p === '/settings/modules' ? 'preferences' : 'profile';
+  });
 
   // Org Profile State
   const [name, setName] = useState(currentOrg?.name || '');
@@ -43,6 +46,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
   );
   const [allowNegativeStock, setAllowNegativeStock] = useState(
     Boolean(currentOrg?.allowNegativeStock),
+  );
+  const [creditNotesEnabled, setCreditNotesEnabled] = useState(
+    currentOrg?.creditNotesEnabled !== false,
+  );
+  const [debitNotesEnabled, setDebitNotesEnabled] = useState(
+    currentOrg?.debitNotesEnabled !== false,
   );
   const [bankName, setBankName] = useState(currentOrg?.bankName || '');
   const [accountNumber, setAccountNumber] = useState(currentOrg?.accountNumber || '');
@@ -213,6 +222,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
       setEmail(currentOrg.email || '');
       setBrandManagementEnabled(Boolean(currentOrg.brandManagementEnabled));
       setAllowNegativeStock(Boolean(currentOrg.allowNegativeStock));
+      setCreditNotesEnabled(currentOrg.creditNotesEnabled !== false);
+      setDebitNotesEnabled(currentOrg.debitNotesEnabled !== false);
       setBankName(currentOrg.bankName || '');
       setAccountNumber(currentOrg.accountNumber || '');
       setIfscCode(currentOrg.ifscCode || '');
@@ -301,6 +312,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
         <div className="flex items-center gap-1 border-b border-slate-200 pb-3 overflow-x-auto">
           {[
             { id: 'profile', label: 'Organization Profile' },
+            { id: 'preferences', label: 'Preferences › Modules' },
             { id: 'coa', label: 'Chart of Accounts' },
             { id: 'integrations', label: 'Banking & GST APIs' },
           ].map((tab) => (
@@ -736,6 +748,89 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
               </button>
             </div>
           </div>
+          </div>
+        )}
+
+        {/* Tab 2: Preferences > Modules */}
+        {activeTab === 'preferences' && (
+          <div className="pt-6 max-w-2xl space-y-5 text-xs">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Modules &amp; Workspace Preferences</h3>
+              <p className="text-slate-500 font-mono text-[11px]">
+                Enable or disable accounting modules for {currentOrg?.name}
+              </p>
+            </div>
+            {savedSuccess && (
+              <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xs flex items-center gap-2">
+                <CheckCircle2 size={16} className="text-emerald-700" />
+                <span>Module preferences saved successfully.</span>
+              </div>
+            )}
+            <div className="space-y-3">
+              {[
+                {
+                  label: 'Credit Notes (Sales > Credit Notes)',
+                  desc: 'Issue credit notes to reduce Accounts Receivable on sales returns, discounts, or overcharging.',
+                  checked: creditNotesEnabled,
+                  onChange: setCreditNotesEnabled,
+                },
+                {
+                  label: 'Debit Notes (Purchases > Debit Notes)',
+                  desc: 'Issue vendor debit notes for purchase returns, rate differences, and input GST adjustments.',
+                  checked: debitNotesEnabled,
+                  onChange: setDebitNotesEnabled,
+                },
+                {
+                  label: 'Brand Management',
+                  desc: 'Enable dedicated Brands tab and brand tagging on products.',
+                  checked: brandManagementEnabled,
+                  onChange: setBrandManagementEnabled,
+                },
+                {
+                  label: 'Allow Negative Stock',
+                  desc: 'Allow finalizing sales invoices even when current stock is zero or below quantity.',
+                  checked: allowNegativeStock,
+                  onChange: setAllowNegativeStock,
+                },
+              ].map((mod) => (
+                <label
+                  key={mod.label}
+                  className="flex items-start justify-between gap-4 p-4 border border-slate-200 rounded-xs bg-slate-50/70 cursor-pointer hover:bg-slate-50"
+                >
+                  <div>
+                    <div className="font-bold text-slate-900">{mod.label}</div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">{mod.desc}</div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={mod.checked}
+                    onChange={(e) => mod.onChange(e.target.checked)}
+                    className="mt-1 h-4 w-4 accent-slate-950"
+                  />
+                </label>
+              ))}
+            </div>
+            <div className="pt-2">
+              <button
+                type="button"
+                disabled={isSubmittingProfile}
+                onClick={() => {
+                  if (!currentOrg) return;
+                  updateOrganization(currentOrg.id, {
+                    creditNotesEnabled,
+                    debitNotesEnabled,
+                    brandManagementEnabled,
+                    allowNegativeStock,
+                  });
+                  setSavedSuccess(true);
+                  setTimeout(() => setSavedSuccess(false), 2500);
+                }}
+                className="px-4 py-2 bg-slate-950 hover:bg-slate-800 text-white rounded-xs font-semibold inline-flex items-center gap-1.5"
+              >
+                <Save size={14} />
+                <span>Save Module Preferences</span>
+              </button>
+            </div>
           </div>
         )}
 

@@ -510,6 +510,12 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       ...(typeof payload.allowNegativeStock === 'boolean'
         ? { allow_negative_stock: payload.allowNegativeStock }
         : {}),
+      ...(typeof payload.creditNotesEnabled === 'boolean'
+        ? { credit_notes_enabled: payload.creditNotesEnabled }
+        : {}),
+      ...(typeof payload.debitNotesEnabled === 'boolean'
+        ? { debit_notes_enabled: payload.debitNotesEnabled }
+        : {}),
       ...(typeof payload.bankName === 'string' ? { bank_name: payload.bankName.trim() } : {}),
       ...(typeof payload.accountNumber === 'string' ? { account_number: payload.accountNumber.trim() } : {}),
       ...(typeof payload.ifscCode === 'string' ? { ifsc_code: payload.ifscCode.trim() } : {}),

@@ -50,6 +50,8 @@ export const toUiOrganization = (org: OrganizationResponse): Organization => ({
   gstRegistrationDate: org.gst_registration_date || '',
   brandManagementEnabled: Boolean(org.brand_management_enabled),
   allowNegativeStock: Boolean(org.allow_negative_stock),
+  creditNotesEnabled: org.credit_notes_enabled !== false,
+  debitNotesEnabled: org.debit_notes_enabled !== false,
   bankName: org.bank_name || '',
   accountNumber: org.account_number || '',
   ifscCode: org.ifsc_code || '',
