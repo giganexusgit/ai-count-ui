@@ -123,6 +123,8 @@ export const TopNav: React.FC<TopNavProps> = ({
         return { title: 'Sales Credit Notes', category: 'Sales' };
       case '/purchases/bills':
         return { title: 'Purchases & Vendor Bills', category: 'Payables' };
+      case '/purchases/create-bill':
+        return { title: 'Record Purchase Bill', category: 'Purchases' };
       case '/purchases/debit-notes':
         return { title: 'Purchases Debit Notes', category: 'Purchases' };
       case '/settings/business':

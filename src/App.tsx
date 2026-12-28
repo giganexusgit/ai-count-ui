@@ -168,6 +168,8 @@ const AppContent: React.FC = () => {
       case '/purchases':
       case '/purchases/bills':
         return <PurchasesView navigate={navigate} />;
+      case '/purchases/create-bill':
+        return <PurchasesView navigate={navigate} initialRecordBill />;
       case '/purchases/debit-notes':
         return <DebitNotesView navigate={navigate} />;
       case '/catalog':

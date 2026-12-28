@@ -74,7 +74,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           route: '/sales',
           icon: Receipt,
           children: [
-            { label: 'New Invoice', route: '/sales/create-invoice' },
+            { label: 'All Sales Invoices', route: '/sales' },
+            { label: 'Create Invoice', route: '/sales/create-invoice' },
             ...(currentOrg?.creditNotesEnabled !== false
               ? [{ label: 'Credit Notes', route: '/sales/credit-notes' }]
               : []),
@@ -85,7 +86,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           route: '/purchases',
           icon: ShoppingBag,
           children: [
-            { label: 'New Purchase Bill', route: '/purchases' },
+            { label: 'All Purchase Invoices', route: '/purchases' },
+            { label: 'Record Bill', route: '/purchases/create-bill' },
             ...(currentOrg?.debitNotesEnabled !== false
               ? [{ label: 'Debit Notes', route: '/purchases/debit-notes' }]
               : []),
@@ -225,7 +227,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         onClick={() => {
                           if (hasChildren) {
                             toggleMenu(item.route);
-                            navigate(item.route);
                           } else {
                             handleNavClick(item.route);
                           }
@@ -424,7 +425,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         onClick={() => {
                           if (hasChildren && !collapsed) {
                             toggleMenu(item.route);
-                            navigate(item.route);
                           } else {
                             navigate(item.route);
                           }

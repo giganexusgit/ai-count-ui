@@ -65,13 +65,17 @@ import { formatINR, formatDate } from '../../utils/formatters';
 
 interface PurchasesViewProps {
   navigate: (route: string) => void;
+  initialRecordBill?: boolean;
 }
 
 const formatBillNo = (num?: string) => (num || '').replace(/^DRAFT-/i, '');
 
 const BILL_STATUS_TABS = ['All', 'DRAFT', 'FINALIZED', 'CANCELLED', 'PAID', 'PARTIALLY_PAID'];
 
-export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
+export const PurchasesView: React.FC<PurchasesViewProps> = ({
+  navigate,
+  initialRecordBill = false,
+}) => {
   // Vendors still come from AccountingContext (which maps the vendors Redux
   // slice onto the legacy UI shape); they are real backend data, not mock.
   const { vendors, currentOrg } = useAccounting();
@@ -91,7 +95,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
   const [sortBy, setSortBy] = useState<SortOption>('date-desc');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [isRecordModalOpen, setIsRecordModalOpen] = useState(false);
+  const [isRecordModalOpen, setIsRecordModalOpen] = useState(initialRecordBill);
   const [isOcrScanning, setIsOcrScanning] = useState(false);
 
   // ────────────────────────────────────────────────────────────────
@@ -770,6 +774,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({ navigate }) => {
           setIsRecordModalOpen(false);
           setEditingBillId(null);
           setEditingBillObj(null);
+          if (initialRecordBill) navigate('/purchases');
         }}
         onSubmit={handleSaveBillPayload}
       />
