@@ -76,6 +76,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           children: [
             { label: 'All Sales Invoices', route: '/sales' },
             { label: 'Create Invoice', route: '/sales/create-invoice' },
+            { label: 'Chat Invoice (AI)', route: '/sales/chat-invoice' },
             ...(currentOrg?.creditNotesEnabled !== false
               ? [{ label: 'Credit Notes', route: '/sales/credit-notes' }]
               : []),

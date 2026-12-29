@@ -200,7 +200,7 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
   );
   useEffect(() => {
     if (!activeOrganizationId) return;
-    dispatch(fetchProducts({ force: true }));
+    dispatch(fetchProducts());
     dispatch(fetchCategories({ page: 1, limit: 100 }));
     dispatch(fetchAccounts());
   }, [activeOrganizationId, dispatch]);
@@ -212,7 +212,6 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
 
   useEffect(() => {
     if (!activeOrganizationId || activeTab !== 'inventory') return;
-    dispatch(fetchProducts({ force: true }));
     dispatch(fetchInventoryMovements({ force: true }));
     dispatch(fetchLowStockProducts({ force: true }));
   }, [activeOrganizationId, activeTab, dispatch]);

@@ -45,9 +45,10 @@ export const fetchProducts = createAsyncThunk<ProductListResponse, { force?: boo
   },
   {
     condition: (arg, { getState }) => {
-      if (arg && arg.force) return true;
       const { status } = (getState() as { products: ProductsState }).products;
-      return status !== 'loading' && status !== 'succeeded';
+      if (status === 'loading') return false;
+      if (arg && arg.force) return true;
+      return status !== 'succeeded';
     },
   },
 );

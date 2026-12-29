@@ -121,6 +121,8 @@ export const TopNav: React.FC<TopNavProps> = ({
         return { title: 'Sales & Invoicing', category: 'Receivables' };
       case '/sales/credit-notes':
         return { title: 'Sales Credit Notes', category: 'Sales' };
+      case '/sales/chat-invoice':
+        return { title: 'Chat Invoice (AI)', category: 'Sales' };
       case '/purchases/bills':
         return { title: 'Purchases & Vendor Bills', category: 'Payables' };
       case '/purchases/create-bill':

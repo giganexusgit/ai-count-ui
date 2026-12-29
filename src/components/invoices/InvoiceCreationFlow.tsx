@@ -562,7 +562,6 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
                   setIsSaving(true);
                   try {
                     await dispatch(finalizeInvoice(generatedInvoice.id)).unwrap();
-                    void dispatch(fetchProducts({ force: true }));
                     void dispatch(fetchInventoryMovements({ force: true }));
                     void dispatch(fetchLowStockProducts({ force: true }));
                     const id = generatedInvoice.id;

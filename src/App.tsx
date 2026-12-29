@@ -33,6 +33,7 @@ import { ReviewQueueView } from './components/review/ReviewQueueView';
 import { SettingsView } from './components/settings/SettingsView';
 // import { AuditLogView } from './components/audit/AuditLogView';
 import { InvoiceCreationFlow } from './components/invoices/InvoiceCreationFlow';
+import { ChatInvoiceView } from './components/invoices/ChatInvoiceView';
 
 const AppContent: React.FC = () => {
   const { currentOrg } = useAccounting();
@@ -156,6 +157,8 @@ const AppContent: React.FC = () => {
         return <SalesView navigate={navigate} />;
       case '/sales/credit-notes':
         return <CreditNotesView navigate={navigate} />;
+      case '/sales/chat-invoice':
+        return <ChatInvoiceView navigate={navigate} />;
       case '/sales/create-invoice':
       case '/invoices/create':
       case '/create-invoice':

@@ -152,7 +152,6 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
   };
 
   const syncInventoryAndProducts = () => {
-    void dispatch(fetchProducts({ force: true }));
     void dispatch(fetchInventoryMovements({ force: true }));
     void dispatch(fetchLowStockProducts({ force: true }));
   };

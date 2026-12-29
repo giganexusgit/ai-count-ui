@@ -270,7 +270,6 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
   };
 
   const syncInventoryAndProducts = () => {
-    void dispatch(fetchProducts({ force: true }));
     void dispatch(fetchInventoryMovements({ force: true }));
     void dispatch(fetchLowStockProducts({ force: true }));
   };

@@ -543,10 +543,8 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
   );
 
   useEffect(() => {
-    if (activeOrganizationId) {
-      void dispatch(fetchProducts());
-    }
-  }, [activeOrganizationId, dispatch]);
+    // ProductSearchCombobox fetches via productsApi.search(); no bulk preload needed here.
+  }, [activeOrganizationId]);
 
   const updateMeta = (field: keyof typeof formData.metadata, val: any) => {
     onChange({
@@ -845,25 +843,6 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
 
     const code = product.manufacturerProductCode || product.materialCode || product.sku || '';
     const isBattery = product.productCategory === 'Batteries' || Boolean(product.batteryCapacity);
-    const specParts = isBattery
-      ? [
-          product.brandName || product.brand?.name,
-          product.productSeries,
-          code,
-          product.batteryCapacity ? `(${product.batteryCapacity})` : '',
-          product.warrantySummary ? `Warranty: ${product.warrantySummary}` : '',
-        ].filter(Boolean)
-      : [
-          product.brandName || product.brand?.name,
-          product.tyreSize,
-          product.pattern,
-          product.fitmentPosition,
-          product.liSi && !product.tyreSize?.includes(product.liSi) ? product.liSi : '',
-          product.tyreType ? `(${product.tyreType})` : '',
-          code ? `[${code}]` : '',
-        ].filter(Boolean);
-    const autoDescription = specParts.length >= 2 ? specParts.join(' ') : product.name;
-
     const targetRowId = updatedItems[index].id;
     const item = recomputeLine({
       ...updatedItems[index],
@@ -877,7 +856,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
       priceSource: policy,
       priceIncludesGst: includesGst,
       inclusiveBasePrice: includesGst ? rawPrice : undefined,
-      description: autoDescription,
+      description: product.name,
       hsn: resolvedHsn,
       unit: product.unit || 'Pieces',
       rate: exclusiveRate,

@@ -28,7 +28,7 @@ export const productsApi = {
     const all: Product[] = [];
     let page = 1;
     let total = 0;
-    const limit = 100;
+    const limit = 500;
     do {
       const response = await apiClient.get('/products', {
         params: { ...params, page, limit },
