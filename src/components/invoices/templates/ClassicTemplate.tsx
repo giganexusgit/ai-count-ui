@@ -143,7 +143,8 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
                   <img
                     src={business.logoUrl}
                     alt={business.name || 'Company Logo'}
-                    className="max-h-10 w-auto object-contain shrink-0"
+                    style={{ maxHeight: `${business.logoSize ?? 40}px` }}
+                    className="w-auto object-contain shrink-0"
                   />
                 )}
                 <div className="font-bold text-[11px] text-neutral-950 uppercase ">

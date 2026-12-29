@@ -61,6 +61,7 @@ export const toUiOrganization = (org: OrganizationResponse): Organization => ({
   phone: org.phone || '',
   logoUrl: org.branding?.logoUrl || org.logo_url || undefined,
   showLogoOnDocuments: org.branding ? org.branding.showLogoOnDocuments : true,
+  logoSize: org.branding?.logoSize ?? org.logo_size ?? 40,
   createdAt: org.created_at,
   userRole: 'Owner',
 });

@@ -141,6 +141,7 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
         upiId: currentOrg.upiId || base.business.upiId,
         logoUrl: currentOrg.logoUrl,
         showLogoOnDocuments: currentOrg.showLogoOnDocuments ?? true,
+        logoSize: currentOrg.logoSize ?? 40,
       };
     }
     return base;
@@ -169,6 +170,7 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
           upiId: currentOrg.upiId || prev.business.upiId,
           logoUrl: currentOrg.logoUrl,
           showLogoOnDocuments: currentOrg.showLogoOnDocuments ?? true,
+          logoSize: currentOrg.logoSize ?? 40,
         },
       }));
     }

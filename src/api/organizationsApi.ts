@@ -93,6 +93,7 @@ export const organizationsApi = {
 
   async updateBranding(payload: {
     showLogoOnDocuments?: boolean;
+    logoSize?: number;
   }): Promise<OrganizationBrandingResponse> {
     try {
       const response = await apiClient.patch('/organizations/current/branding', payload);

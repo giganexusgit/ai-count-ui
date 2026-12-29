@@ -21,7 +21,8 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, calculations })
               <img
                 src={business.logoUrl}
                 alt={business.name || 'Company Logo'}
-                className="max-h-11 w-auto object-contain shrink-0"
+                style={{ maxHeight: `${business.logoSize ?? 44}px` }}
+                className="w-auto object-contain shrink-0"
               />
             )}
             <div>

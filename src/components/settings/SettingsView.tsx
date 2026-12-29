@@ -68,6 +68,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
   const [showLogoOnDocuments, setShowLogoOnDocuments] = useState<boolean>(
     currentOrg?.showLogoOnDocuments ?? true,
   );
+  const [logoSize, setLogoSize] = useState<number>(
+    currentOrg?.logoSize ?? 40,
+  );
   const [pendingLogoFile, setPendingLogoFile] = useState<File | null>(null);
   const [pendingPreviewUrl, setPendingPreviewUrl] = useState<string | null>(null);
   const [brandingLoading, setBrandingLoading] = useState(false);
@@ -90,11 +93,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
         if (!active) return;
         setBrandingLogoUrl(res.logoUrl || null);
         setShowLogoOnDocuments(res.showLogoOnDocuments);
+        setLogoSize(res.logoSize ?? 40);
       })
       .catch(() => {
         if (!active) return;
         setBrandingLogoUrl(currentOrg.logoUrl || null);
         setShowLogoOnDocuments(currentOrg.showLogoOnDocuments ?? true);
+        setLogoSize(currentOrg.logoSize ?? 40);
       })
       .finally(() => {
         if (active) setBrandingLoading(false);
@@ -160,9 +165,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
 
       const updated = await organizationsApi.updateBranding({
         showLogoOnDocuments,
+        logoSize,
       });
       setBrandingLogoUrl(updated.logoUrl || latestUrl || null);
       setShowLogoOnDocuments(updated.showLogoOnDocuments);
+      setLogoSize(updated.logoSize ?? logoSize);
       await dispatch(fetchCurrentOrganization({ force: true })).unwrap();
       setBrandingSuccess('Company branding settings saved.');
     } catch (err) {
@@ -641,12 +648,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
 
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
               {/* Logo Preview Box (supports transparent PNGs & preserves aspect ratio) */}
-              <div className="w-36 h-24 border border-dashed border-slate-300 rounded-xs bg-white flex items-center justify-center p-2 shrink-0 overflow-hidden">
+              <div className="w-44 min-h-[112px] border border-dashed border-slate-300 rounded-xs bg-white flex items-center justify-center p-2 shrink-0 overflow-hidden">
                 {pendingPreviewUrl || brandingLogoUrl ? (
                   <img
                     src={pendingPreviewUrl || brandingLogoUrl || ''}
                     alt={currentOrg?.name || 'Company Logo'}
-                    className="max-h-full max-w-full object-contain"
+                    style={{ maxHeight: `${logoSize}px` }}
+                    className="w-auto max-w-full object-contain transition-all"
                   />
                 ) : (
                   <div className="text-center px-2">
@@ -724,6 +732,57 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
                   />
                   <span>Show company logo on invoices &amp; business documents</span>
                 </label>
+
+                {(pendingPreviewUrl || brandingLogoUrl) && (
+                  <div className="pt-2 space-y-2 max-w-md">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-slate-700">
+                        Logo Size on Invoices &amp; Documents:{' '}
+                        <span className="font-mono font-semibold text-slate-950">{logoSize}px</span>
+                      </span>
+                      {logoSize !== 40 && (
+                        <button
+                          type="button"
+                          onClick={() => setLogoSize(40)}
+                          className="text-[11px] font-mono text-slate-500 hover:text-slate-900 underline"
+                        >
+                          Reset (40px)
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="range"
+                      min={24}
+                      max={100}
+                      step={2}
+                      value={logoSize}
+                      onChange={(e) => setLogoSize(Number(e.target.value))}
+                      aria-label="Logo size in pixels"
+                      className="w-full accent-slate-950 cursor-pointer"
+                    />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {[
+                        { label: 'Small', value: 32 },
+                        { label: 'Medium', value: 48 },
+                        { label: 'Large', value: 64 },
+                        { label: 'XL', value: 80 },
+                      ].map((preset) => (
+                        <button
+                          key={preset.value}
+                          type="button"
+                          onClick={() => setLogoSize(preset.value)}
+                          className={`px-2 py-0.5 text-[11px] font-mono rounded-xs border transition-colors ${
+                            logoSize === preset.value
+                              ? 'bg-slate-900 text-white border-slate-900 font-semibold'
+                              : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
+                          }`}
+                        >
+                          {preset.label} ({preset.value}px)
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 

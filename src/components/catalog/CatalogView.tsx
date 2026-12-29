@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { exportToCsv } from '../../utils/csv';
 import { CsvImportModal } from '../common/CsvImportModal';
+import { ProductHistoryPanel } from './ProductHistoryPanel';
 import { TablePagination, paginateItems } from '../common/TablePagination';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { useAccounting } from '../../context/AccountingContext';
@@ -976,6 +977,9 @@ export const CatalogView: React.FC<CatalogViewProps> = () => {
           </p>
         </div>
       </div>
+
+      {/* Product Code History Search */}
+      <ProductHistoryPanel />
 
       {/* Tabs + search */}
       <div className="bg-white border border-slate-200 rounded-xs p-4 space-y-4">

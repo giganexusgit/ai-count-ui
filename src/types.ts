@@ -50,6 +50,7 @@ export interface Organization {
   upiId?: string;
   logoUrl?: string;
   showLogoOnDocuments?: boolean;
+  logoSize?: number;
   createdAt: string;
   userRole: Role;
 }

@@ -106,9 +106,11 @@ export interface OrganizationResponse {
   phone?: string | null;
   website?: string | null;
   logo_url?: string | null;
+  logo_size?: number | null;
   branding?: {
     logoUrl: string | null;
     showLogoOnDocuments: boolean;
+    logoSize?: number;
     updatedAt?: string | null;
   };
   status: string;
@@ -123,6 +125,7 @@ export interface OrganizationBrandingResponse {
   businessId: string;
   logoUrl: string | null;
   showLogoOnDocuments: boolean;
+  logoSize?: number;
   hasLogo: boolean;
   updatedAt: string | null;
 }

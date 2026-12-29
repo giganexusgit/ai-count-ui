@@ -378,6 +378,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
         upiId: currentOrg?.upiId || '',
         logoUrl: currentOrg?.logoUrl,
         showLogoOnDocuments: currentOrg?.showLogoOnDocuments ?? true,
+        logoSize: currentOrg?.logoSize ?? 40,
       },
       customer: {
         id: inv.customerId,

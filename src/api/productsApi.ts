@@ -6,6 +6,7 @@ import type {
   UpdateProductDto,
   ProductListResponse,
   DeleteProductResponse,
+  ProductHistoryResponse,
 } from './productsTypes';
 
 export const productsApi = {
@@ -96,5 +97,11 @@ export const productsApi = {
   async delete(id: string): Promise<DeleteProductResponse> {
     const response = await apiClient.delete(`/products/${id}`);
     return unwrapApiResponse<DeleteProductResponse>(response.data);
+  },
+  async getHistoryByCode(code: string): Promise<ProductHistoryResponse> {
+    const response = await apiClient.get('/products/history/by-code', {
+      params: { code },
+    });
+    return unwrapApiResponse<ProductHistoryResponse>(response.data);
   },
 };

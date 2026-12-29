@@ -2017,7 +2017,8 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
                           <img
                             src={currentOrg.logoUrl}
                             alt={currentOrg.name || 'Company Logo'}
-                            className="max-h-10 w-auto object-contain shrink-0"
+                            style={{ maxHeight: `${currentOrg.logoSize ?? 40}px` }}
+                            className="w-auto object-contain shrink-0"
                           />
                         )}
                         <div>

@@ -22,7 +22,8 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, calculations }) 
               <img
                 src={business.logoUrl}
                 alt={business.name || 'Company Logo'}
-                className="max-h-10 w-auto object-contain rounded-xs bg-white p-0.5 shadow-xs shrink-0"
+                style={{ maxHeight: `${business.logoSize ?? 40}px` }}
+                className="w-auto object-contain rounded-xs bg-white p-0.5 shadow-xs shrink-0"
               />
             )}
             <div>

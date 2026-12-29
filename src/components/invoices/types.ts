@@ -56,6 +56,7 @@ export interface InvoiceBusinessDetails {
   upiId?: string;
   logoUrl?: string;
   showLogoOnDocuments?: boolean;
+  logoSize?: number;
 }
 
 export interface InvoiceCustomerDetails {
