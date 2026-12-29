@@ -138,7 +138,7 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
           <div className="col-span-6 divide-y divide-neutral-800">
             {/* User / Business Credentials */}
             <div className="px-2 py-1.5 space-y-0.5">
-              <div className="flex items-start gap-2">
+              <div className="flex items-start gap-2 !items-center">
                 {business.showLogoOnDocuments !== false && business.logoUrl && (
                   <img
                     src={business.logoUrl}
@@ -146,7 +146,7 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
                     className="max-h-10 w-auto object-contain shrink-0"
                   />
                 )}
-                <div className="font-bold text-[11px] text-neutral-950">
+                <div className="font-bold text-[11px] text-neutral-950 uppercase ">
                   {business.name || 'ORGANIZATION NAME'}
                 </div>
               </div>
@@ -649,8 +649,8 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
           <div className="col-span-6 p-2 space-y-0.5">
             <div className="text-neutral-800">Company&apos;s Bank Details</div>
             <div className="grid grid-cols-12">
-              <span className="col-span-5 text-neutral-700">A/c Holder&apos;s Name</span>
-              <span className="col-span-7 font-bold">: {business.name || '—'}</span>
+              <span className="col-span-5 text-neutral-700 ">A/c Holder&apos;s Name</span>
+              <span className="col-span-7 font-bold uppercase">: {business.name || '—'}</span>
             </div>
             <div className="grid grid-cols-12">
               <span className="col-span-5 text-neutral-700">Bank Name</span>
@@ -681,7 +681,7 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
             <div>Customer&apos;s Seal and Signature</div>
           </div>
           <div className="p-2 min-h-[58px] flex flex-col justify-between items-end text-right">
-            <div className="font-bold text-neutral-950">
+            <div className="font-bold text-neutral-950 uppercase">
               for {business.name || 'ORGANIZATION NAME'}
             </div>
             <div>Authorised Signatory</div>
