@@ -1,3 +1,8 @@
+export interface DateRangeFilter {
+  from: string;
+  to: string;
+}
+
 export type DatePeriodFilter =
   | 'ALL'
   | 'TODAY'
@@ -31,6 +36,25 @@ export const SORT_OPTIONS = (partyLabel: string, numberLabel: string): Array<{ v
   { value: 'number-desc', label: `${numberLabel}: Z–A` },
   { value: 'party-asc', label: `${partyLabel}: A–Z` },
 ];
+
+/**
+ * Checks whether a record date string falls inside a customizable From/To YYYY-MM-DD range.
+ */
+export function matchesDateRange(dateStr: string | undefined, range: DateRangeFilter): boolean {
+  if (!range.from && !range.to) return true;
+  if (!dateStr) return false;
+  const parsed = new Date(dateStr);
+  if (Number.isNaN(parsed.getTime())) return false;
+
+  const y = parsed.getFullYear();
+  const m = String(parsed.getMonth() + 1).padStart(2, '0');
+  const d = String(parsed.getDate()).padStart(2, '0');
+  const ymd = `${y}-${m}-${d}`;
+
+  if (range.from && ymd < range.from) return false;
+  if (range.to && ymd > range.to) return false;
+  return true;
+}
 
 /**
  * Checks whether a record date string falls inside the selected preset period.

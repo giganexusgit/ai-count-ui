@@ -22,12 +22,12 @@ import {
 import { InvoiceCreationFlow } from '../invoices/InvoiceCreationFlow';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { TablePagination, paginateItems } from '../common/TablePagination';
+import { DateRangePicker } from '../common/DateRangePicker';
 import {
-  DatePeriodFilter,
-  DATE_PERIOD_OPTIONS,
+  DateRangeFilter,
   SortOption,
   SORT_OPTIONS,
-  matchesDatePeriod,
+  matchesDateRange,
   sortRecords,
 } from '../../utils/listFilters';
 import {
@@ -92,7 +92,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [customerFilter, setCustomerFilter] = useState<string>('');
-  const [datePeriod, setDatePeriod] = useState<DatePeriodFilter>('ALL');
+  const [dateRange, setDateRange] = useState<DateRangeFilter>({ from: '', to: '' });
   const [sortBy, setSortBy] = useState<SortOption>('date-desc');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -278,7 +278,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
       ) {
         return false;
       }
-      if (!matchesDatePeriod(inv.date, datePeriod)) return false;
+      if (!matchesDateRange(inv.date, dateRange)) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase();
         return (
@@ -609,21 +609,14 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
             ))}
           </select>
 
-          <select
-            aria-label="Filter by date period"
-            value={datePeriod}
-            onChange={(e) => {
-              setDatePeriod(e.target.value as DatePeriodFilter);
+          <DateRangePicker
+            value={dateRange}
+            onChange={(next) => {
+              setDateRange(next);
               setPage(1);
             }}
-            className="h-9 w-full sm:w-36 px-2.5 text-xs bg-slate-50/70 border border-slate-200 rounded-xs text-slate-800 focus:bg-white focus:outline-none focus:border-slate-900 transition-colors"
-          >
-            {DATE_PERIOD_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+            className="w-full sm:w-48"
+          />
 
           <div className="relative w-full sm:w-48">
             <ArrowUpDown size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -644,13 +637,13 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
             </select>
           </div>
 
-          {(searchQuery || customerFilter || datePeriod !== 'ALL' || sortBy !== 'date-desc') && (
+          {(searchQuery || customerFilter || dateRange.from || dateRange.to || sortBy !== 'date-desc') && (
             <button
               type="button"
               onClick={() => {
                 setSearchQuery('');
                 setCustomerFilter('');
-                setDatePeriod('ALL');
+                setDateRange({ from: '', to: '' });
                 setSortBy('date-desc');
                 setPage(1);
               }}
