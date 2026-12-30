@@ -216,9 +216,27 @@ export const CorporateTemplate: React.FC<TemplateProps> = ({ data, calculations 
 
       {/* Corporate Verification Footer */}
       <div className="border-t border-neutral-200 pt-4 grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-4 text-xs items-end">
-        <div>
-          <span className="font-mono text-[9.5px] font-bold uppercase text-neutral-500 block mb-1">Corporate Terms</span>
-          <p className="text-[10px] text-neutral-600 leading-relaxed">{data.termsAndConditions}</p>
+        <div className="space-y-2">
+          {data.notes?.trim() && (
+            <div>
+              <span className="font-mono text-[9.5px] font-bold uppercase text-neutral-500 block mb-0.5">
+                Customer Notes / Remarks
+              </span>
+              <p className="text-[10px] text-neutral-700 whitespace-pre-line leading-relaxed">
+                {data.notes}
+              </p>
+            </div>
+          )}
+          <div>
+            <span className="font-mono text-[9.5px] font-bold uppercase text-neutral-500 block mb-1">Corporate Terms</span>
+            <p className="text-[10px] text-neutral-600 leading-relaxed">{data.termsAndConditions}</p>
+          </div>
+          <div className="text-[10px] font-mono text-neutral-600">
+            Tax subject to Reverse Charge (RCM):{' '}
+            <span className="font-semibold text-neutral-900">
+              {metadata.reverseCharge ? 'Yes' : 'No'}
+            </span>
+          </div>
         </div>
         <div className="text-right flex flex-col items-end">
           <div className="text-[10px] text-neutral-500 font-mono uppercase">Executive Authority</div>

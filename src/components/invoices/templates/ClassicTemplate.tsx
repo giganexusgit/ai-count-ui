@@ -633,18 +633,34 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
         </div>
 
         {/* Tax Amount (in words) */}
-        <div className="border-t border-neutral-800 px-2 py-1 text-[10px]">
-          <span className="text-neutral-800">Tax Amount (in words) : </span>
-          <span className="font-bold text-neutral-950">{taxWords}</span>
+        <div className="border-t border-neutral-800 px-2 py-1 text-[10px] flex flex-wrap justify-between gap-2">
+          <div>
+            <span className="text-neutral-800">Tax Amount (in words) : </span>
+            <span className="font-bold text-neutral-950">{taxWords}</span>
+          </div>
+          <div>
+            <span className="text-neutral-800">Tax payable on Reverse Charge : </span>
+            <span className="font-bold text-neutral-950">
+              {metadata.reverseCharge ? 'Yes' : 'No'}
+            </span>
+          </div>
         </div>
 
         {/* Declaration & Company's Bank Details */}
-        <div className="border-t border-neutral-800 grid grid-cols-12 text-[9.5px]">
-          <div className="col-span-6 p-2 flex flex-col justify-end">
-            <div className="underline text-neutral-800 mb-0.5">Declaration</div>
-            <div className="text-neutral-900">
-              We declare that this invoice shows the actual price of the goods described and that
-              all particulars are true and correct.
+        <div className="border-t border-neutral-800 grid grid-cols-12 divide-x divide-neutral-800 text-[9.5px]">
+          <div className="col-span-6 p-2 flex flex-col justify-between gap-2">
+            {data.notes?.trim() && (
+              <div>
+                <div className="underline text-neutral-800 mb-0.5">Customer Notes / Remarks</div>
+                <div className="text-neutral-900 whitespace-pre-line">{data.notes}</div>
+              </div>
+            )}
+            <div>
+              <div className="underline text-neutral-800 mb-0.5">Declaration</div>
+              <div className="text-neutral-900">
+                We declare that this invoice shows the actual price of the goods described and that
+                all particulars are true and correct.
+              </div>
             </div>
           </div>
           <div className="col-span-6 p-2 space-y-0.5">
