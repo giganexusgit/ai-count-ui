@@ -266,13 +266,31 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, calculations }) 
 
       {/* Modern Footer */}
       <div className="border-t border-neutral-200 pt-4 mt-6 grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-4 items-end text-xs">
-        <div>
-          <span className="text-[9.5px] font-mono font-bold uppercase text-neutral-500 block mb-1">
-            Terms & Commercial Notes
-          </span>
-          <p className="text-[10px] text-neutral-600 whitespace-pre-line leading-relaxed">
-            {data.termsAndConditions}
-          </p>
+        <div className="space-y-2">
+          {data.notes?.trim() && (
+            <div>
+              <span className="text-[9.5px] font-mono font-bold uppercase text-neutral-500 block mb-0.5">
+                Customer Notes / Remarks
+              </span>
+              <p className="text-[10px] text-neutral-700 whitespace-pre-line leading-relaxed">
+                {data.notes}
+              </p>
+            </div>
+          )}
+          <div>
+            <span className="text-[9.5px] font-mono font-bold uppercase text-neutral-500 block mb-1">
+              Terms & Commercial Notes
+            </span>
+            <p className="text-[10px] text-neutral-600 whitespace-pre-line leading-relaxed">
+              {data.termsAndConditions}
+            </p>
+          </div>
+          <div className="text-[10px] font-mono text-neutral-600">
+            Tax subject to Reverse Charge (RCM):{' '}
+            <span className="font-semibold text-neutral-900">
+              {metadata.reverseCharge ? 'Yes' : 'No'}
+            </span>
+          </div>
         </div>
 
         <div className="text-right flex flex-col items-end">

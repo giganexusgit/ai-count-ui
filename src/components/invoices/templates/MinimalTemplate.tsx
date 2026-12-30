@@ -213,9 +213,25 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, calculations })
 
       {/* Minimal Footer */}
       <div className="border-t border-neutral-200 pt-6 flex flex-col sm:flex-row justify-between items-start sm:items-end text-[10px] text-neutral-500 font-mono gap-4">
-        <div className="max-w-md">
-          <span className="text-neutral-400 uppercase tracking-widest text-[9px] block mb-1">Standard Terms</span>
-          <p className="line-clamp-2">{data.termsAndConditions}</p>
+        <div className="max-w-md space-y-2">
+          {data.notes?.trim() && (
+            <div>
+              <span className="text-neutral-400 uppercase tracking-widest text-[9px] block mb-0.5">
+                Customer Notes / Remarks
+              </span>
+              <p className="text-neutral-700 whitespace-pre-line">{data.notes}</p>
+            </div>
+          )}
+          <div>
+            <span className="text-neutral-400 uppercase tracking-widest text-[9px] block mb-1">Standard Terms</span>
+            <p className="line-clamp-2">{data.termsAndConditions}</p>
+          </div>
+          <div>
+            Reverse Charge (RCM):{' '}
+            <span className="text-neutral-900 font-semibold">
+              {metadata.reverseCharge ? 'Yes' : 'No'}
+            </span>
+          </div>
         </div>
         <div className="text-left sm:text-right">
           <div className="font-sans font-bold text-neutral-900 text-xs uppercase">{business.name}</div>
