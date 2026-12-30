@@ -1,4 +1,4 @@
-﻿import { apiClient } from '../lib/axiosInstance';
+import { apiClient } from '../lib/axiosInstance';
 import { unwrapApiResponse } from './response';
 import type {
   Invoice,
@@ -17,6 +17,10 @@ export const invoicesApi = {
   async list(): Promise<Invoice[]> {
     const response = await apiClient.get('/invoices');
     return unwrapApiResponse<Invoice[]>(response.data);
+  },
+  async getNextNumber(): Promise<{ invoiceNumber: string }> {
+    const response = await apiClient.get('/invoices/next-number');
+    return unwrapApiResponse<{ invoiceNumber: string }>(response.data);
   },
   async get(id: string): Promise<Invoice> {
     const response = await apiClient.get(`/invoices/${id}`);

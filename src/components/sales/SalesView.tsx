@@ -15,9 +15,21 @@ import {
   Loader2,
   UserPlus,
   Building2,
+  Pencil,
+  ArrowUpDown,
+  RotateCcw,
 } from 'lucide-react';
+import { InvoiceCreationFlow } from '../invoices/InvoiceCreationFlow';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { TablePagination, paginateItems } from '../common/TablePagination';
+import {
+  DatePeriodFilter,
+  DATE_PERIOD_OPTIONS,
+  SortOption,
+  SORT_OPTIONS,
+  matchesDatePeriod,
+  sortRecords,
+} from '../../utils/listFilters';
 import {
   fetchInvoices,
   fetchInvoiceById,
@@ -26,6 +38,11 @@ import {
   deleteInvoice,
   updateInvoice,
 } from '../../features/invoices/invoicesSlice';
+import { fetchProducts } from '../../features/products/productsSlice';
+import {
+  fetchInventoryMovements,
+  fetchLowStockProducts,
+} from '../../features/inventory/inventorySlice';
 import { toUiInvoice } from '../../features/invoices/invoiceMappers';
 import type { ApiInvoiceStatus, Invoice as ApiInvoice } from '../../api/invoicesTypes';
 import {
@@ -49,6 +66,8 @@ interface SalesViewProps {
 
 // Backend lifecycle statuses mapped onto the UI filter tabs. The backend has
 // no OVERDUE status, so the Overdue tab is derived from the due date.
+const formatInvoiceNo = (num?: string) => (num || '').replace(/^DRAFT-/i, '');
+
 const STATUS_TAB_TO_API: Record<string, ApiInvoiceStatus[]> = {
   All: [],
   Sent: ['FINALIZED'],
@@ -68,12 +87,20 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
   const { customers, currentOrg, currentUser } = useAccounting();
   const invoicesState = useAppSelector((state) => state.invoices);
   const paymentsState = useAppSelector((state) => state.payments);
+  const products = useAppSelector((state) => state.products.items);
 
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [customerFilter, setCustomerFilter] = useState<string>('');
+  const [datePeriod, setDatePeriod] = useState<DatePeriodFilter>('ALL');
+  const [sortBy, setSortBy] = useState<SortOption>('date-desc');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
+  const [editingDraftData, setEditingDraftData] = useState<{
+    id?: string;
+    formData: InvoiceFormData;
+  } | null>(null);
   const [drawerTemplateId, setDrawerTemplateId] = useState<InvoiceTemplateId>('classic');
   const [actionError, setActionError] = useState('');
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -89,8 +116,8 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
   // Invoices live in the backend via the invoices Redux slice (GET /invoices).
   // Map them onto the legacy UI shape for the table/printer consumers.
   const invoices = useMemo<Invoice[]>(
-    () => invoicesState.items.map(toUiInvoice),
-    [invoicesState.items],
+    () => invoicesState.items.map((inv) => toUiInvoice(inv, currentOrg ?? undefined)),
+    [invoicesState.items, currentOrg],
   );
 
   // Load the invoice list when the view mounts.
@@ -124,18 +151,36 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
     }
   };
 
+  const syncInventoryAndProducts = () => {
+    void dispatch(fetchInventoryMovements({ force: true }));
+    void dispatch(fetchLowStockProducts({ force: true }));
+  };
+
   const handleFinalize = (inv: Invoice) =>
-    runInvoiceAction('Finalize', () => dispatch(finalizeInvoice(inv.id)).unwrap());
+    runInvoiceAction(
+      'Finalize',
+      () => dispatch(finalizeInvoice(inv.id)).unwrap(),
+      syncInventoryAndProducts,
+    );
 
   const handleCancel = (inv: Invoice) => {
     if (!window.confirm(`Cancel invoice ${inv.invoiceNumber}? The posted journal entry will be reversed.`)) return;
-    void runInvoiceAction('Cancel', () => dispatch(cancelInvoice(inv.id)).unwrap());
+    void runInvoiceAction(
+      'Cancel',
+      () => dispatch(cancelInvoice(inv.id)).unwrap(),
+      syncInventoryAndProducts,
+    );
   };
 
   const handleDeleteDraft = (inv: Invoice) => {
-    if (!window.confirm(`Delete draft ${inv.invoiceNumber}? This cannot be undone.`)) return;
+    const msg =
+      inv.apiStatus === 'FINALIZED'
+        ? `Delete finalized invoice ${inv.invoiceNumber}? Its journal entry, GST, and stock will be reversed.`
+        : `Delete ${inv.invoiceNumber}? This cannot be undone.`;
+    if (!window.confirm(msg)) return;
     void runInvoiceAction('Delete', async () => {
       await dispatch(deleteInvoice(inv.id)).unwrap();
+      syncInventoryAndProducts();
       setSelectedInvoiceId(null);
     });
   };
@@ -211,24 +256,209 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
     .reduce((sum, inv) => sum + inv.totalAmount, 0);
   const overdueSales = invoices.filter(isOverdue).reduce((sum, inv) => sum + inv.totalAmount, 0);
 
-  const filteredInvoices = invoices.filter((inv) => {
-    const allowed = STATUS_TAB_TO_API[statusFilter] ?? [];
-    if (statusFilter === 'Overdue') {
-      if (!isOverdue(inv)) return false;
-    } else if (allowed.length > 0 && (!inv.apiStatus || !allowed.includes(inv.apiStatus))) {
-      return false;
+  const customerFilterOptions = Array.from(
+    new Map(
+      invoices
+        .filter((inv) => inv.customerName)
+        .map((inv) => [inv.customerName.trim().toLowerCase(), inv.customerName.trim()]),
+    ).values(),
+  ).sort((a, b) => a.localeCompare(b));
+
+  const filteredInvoices = sortRecords(
+    invoices.filter((inv) => {
+      const allowed = STATUS_TAB_TO_API[statusFilter] ?? [];
+      if (statusFilter === 'Overdue') {
+        if (!isOverdue(inv)) return false;
+      } else if (allowed.length > 0 && (!inv.apiStatus || !allowed.includes(inv.apiStatus))) {
+        return false;
+      }
+      if (
+        customerFilter &&
+        (inv.customerName || '').trim().toLowerCase() !== customerFilter.toLowerCase()
+      ) {
+        return false;
+      }
+      if (!matchesDatePeriod(inv.date, datePeriod)) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.trim().toLowerCase();
+        return (
+          (inv.invoiceNumber || '').toLowerCase().includes(q) ||
+          (inv.customerName || '').toLowerCase().includes(q) ||
+          (inv.customerGstin || '').toLowerCase().includes(q)
+        );
+      }
+      return true;
+    }),
+    sortBy,
+    {
+      getDate: (inv) => inv.date || '',
+      getAmount: (inv) => Number(inv.totalAmount || 0),
+      getNumber: (inv) => inv.invoiceNumber || '',
+      getParty: (inv) => inv.customerName || '',
+    },
+  );
+  const buildInvoiceFormData = (inv: Invoice, apiInvOverride?: ApiInvoice): InvoiceFormData => {
+    const cust = customers.find((c) => c.id === inv.customerId);
+    const apiInv = apiInvOverride ?? invoicesState.items.find((item) => item.id === inv.id);
+    const apiCust = apiInv?.customer;
+    const orgStateCode =
+      (currentOrg?.gstin || '').trim().slice(0, 2) ||
+      (currentOrg?.stateCode || '').trim();
+    const custStateCode = (inv.customerGstin || cust?.gstin || '').trim().slice(0, 2);
+    const normalizeState = (s?: string) =>
+      (s || '').replace(/\(\d+\)/g, '').trim().toLowerCase();
+    const isInterstate =
+      /^\d{2}$/.test(orgStateCode) && /^\d{2}$/.test(custStateCode)
+        ? orgStateCode !== custStateCode
+        : Boolean(
+            currentOrg?.state &&
+              (cust?.state || inv.placeOfSupply) &&
+              normalizeState(currentOrg.state) !==
+                normalizeState(cust?.state || inv.placeOfSupply),
+          );
+
+    const addrSnap =
+      apiInv?.customerAddressSnapshot && typeof apiInv.customerAddressSnapshot === 'object'
+        ? (apiInv.customerAddressSnapshot as Record<string, string | undefined>)
+        : undefined;
+    const resolvedAddress =
+      cust?.address ||
+      apiCust?.address ||
+      (typeof apiInv?.customerAddressSnapshot === 'string'
+        ? apiInv.customerAddressSnapshot
+        : [addrSnap?.address, addrSnap?.street, addrSnap?.line1].filter(Boolean).join(', ')) ||
+      '';
+
+    const invoiceItems = inv.items.map((item: any, idx: number) => {
+      const apiItem = apiInv?.items?.[idx];
+      const productId = item.productId || apiItem?.productId;
+      const qty = Number(item.quantity) || 1;
+      const rate = Number(item.unitPrice || item.rate) || 0;
+      const taxable = Number(item.taxableAmount || item.amount) || qty * rate;
+      const gstRate = Number(item.taxRate || item.gstRate) || 18;
+      const taxAmt = Number(item.taxAmount) || (taxable * gstRate) / 100;
+      const prod = productId
+        ? products.find((p) => p.id === productId)
+        : undefined;
+      return {
+        id: item.id || `item_${idx}`,
+        productId,
+        description: item.description || 'Line Item',
+        hsn: item.hsnSac || item.hsn || apiItem?.hsn || prod?.hsn || '',
+        quantity: qty,
+        unit: item.unit || prod?.unit || 'NOS',
+        rate,
+        discountPct: Number(item.discountPct) || 0,
+        gstRate,
+        amount: taxable,
+        cgst: isInterstate ? 0 : taxAmt / 2,
+        sgst: isInterstate ? 0 : taxAmt / 2,
+        igst: isInterstate ? taxAmt : 0,
+        total: taxable + taxAmt,
+      };
+    });
+
+    return {
+      templateId: drawerTemplateId,
+      business: {
+        name: currentOrg?.name || '',
+        tradeName: currentOrg?.tradeName || '',
+        gstin: currentOrg?.gstin || '',
+        pan: currentOrg?.pan || '',
+        address: currentOrg?.address || '',
+        city: currentOrg?.city || '',
+        state: currentOrg?.state || '',
+        pincode: currentOrg?.pincode || '',
+        email: currentOrg?.email || '',
+        phone: currentOrg?.phone || '',
+        bankName: currentOrg?.bankName || '',
+        accountNumber: currentOrg?.accountNumber || '',
+        ifscCode: currentOrg?.ifscCode || '',
+        branch: currentOrg?.branch || '',
+        upiId: currentOrg?.upiId || '',
+        logoUrl: currentOrg?.logoUrl,
+        showLogoOnDocuments: currentOrg?.showLogoOnDocuments ?? true,
+        logoSize: currentOrg?.logoSize ?? 40,
+      },
+      customer: {
+        id: inv.customerId,
+        name: inv.customerName || apiCust?.name || cust?.name || '',
+        tradeName: cust?.tradeName || '',
+        gstin: inv.customerGstin || apiCust?.gstin || cust?.gstin || 'UNREGISTERED',
+        pan: cust?.pan || '',
+        billingAddress: resolvedAddress,
+        shippingAddress: resolvedAddress,
+        city: cust?.city || addrSnap?.city || '',
+        state: cust?.state || apiCust?.state || inv.placeOfSupply || '',
+        pincode: addrSnap?.pincode || '',
+        email: cust?.email || apiCust?.email || '',
+        phone: cust?.phone || apiCust?.phone || '',
+        placeOfSupply: inv.placeOfSupply || cust?.state || apiCust?.state || '',
+      },
+      metadata: {
+        invoiceNumber: formatInvoiceNo(inv.invoiceNumber),
+        invoiceDate: inv.date,
+        dueDate: inv.dueDate,
+        poNumber: '',
+        paymentTerms: inv.paymentTerms || 'Net 30 Days',
+        reverseCharge: !!inv.reverseCharge,
+        isInterstate,
+      },
+      items: invoiceItems,
+      additionalDiscount:
+        Number((apiInv as any)?.additionalDiscount) ||
+        (inv.discount > 0 && invoiceItems.every((it) => !it.discountPct)
+          ? Number(inv.discount)
+          : 0),
+      additionalDiscountType: 'AMOUNT',
+      shippingCharges: 0,
+      notes: inv.notes || '',
+      termsAndConditions: inv.termsAndConditions || '',
+      authorizedSignatory: currentUser?.name || 'Authorised Signatory',
+      signatoryTitle: 'Authorised Signatory',
+    };
+  };
+
+  const handleOpenEditInvoice = async (inv: Invoice) => {
+    setSelectedInvoiceId(null);
+    const cachedApiInv = invoicesState.items.find((item) => item.id === inv.id);
+    if (inv.items.length > 0 && cachedApiInv?.customer) {
+      setEditingDraftData({
+        id: inv.id,
+        formData: buildInvoiceFormData(inv, cachedApiInv),
+      });
+      return;
     }
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      return (
-        (inv.invoiceNumber || '').toLowerCase().includes(q) ||
-        (inv.customerName || '').toLowerCase().includes(q) ||
-        (inv.customerGstin || '').toLowerCase().includes(q)
-      );
+    try {
+      const fullApiInv = await dispatch(fetchInvoiceById(inv.id)).unwrap();
+      const fullInv = toUiInvoice(fullApiInv, currentOrg ?? undefined);
+      setEditingDraftData({
+        id: fullInv.id,
+        formData: buildInvoiceFormData(fullInv, fullApiInv),
+      });
+    } catch (err) {
+      setActionError(getApiErrorMessage(err, 'Failed to load invoice items for editing.'));
     }
-    return true;
-  });
+  };
+
   const paginatedInvoices = paginateItems(filteredInvoices, page, pageSize);
+
+  if (editingDraftData) {
+    return (
+      <InvoiceCreationFlow
+        initialInvoiceId={editingDraftData.id}
+        initialFormData={editingDraftData.formData}
+        onBackToSales={() => {
+          setEditingDraftData(null);
+          void dispatch(fetchInvoices({ force: true }));
+        }}
+        onInvoiceCreated={() => {
+          setEditingDraftData(null);
+          void dispatch(fetchInvoices({ force: true }));
+        }}
+      />
+    );
+  }
 
   return (
     <div className="max-w-6xl mx-auto w-full space-y-3 pb-3">
@@ -316,43 +546,121 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
       </div>
 
       {/* Filter Tabs & Search */}
-      <div className="bg-white border border-slate-200 rounded-xs p-3 space-y-2.5 shadow-2xs">
-        <div className="flex items-center gap-1 border-b border-slate-100 pb-2 overflow-x-auto">
-          {Object.keys(STATUS_TAB_TO_API).map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setStatusFilter(tab)}
-              className={`px-2.5 py-1 text-xs font-mono rounded-xs transition-colors whitespace-nowrap ${
-                statusFilter === tab
-                  ? 'bg-slate-900 text-white font-bold shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
+      <div className="bg-white border border-slate-200 rounded-xs p-3.5 space-y-3 shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+          <div className="flex items-center gap-1 overflow-x-auto">
+            {Object.keys(STATUS_TAB_TO_API).map((tab) => (
+              <button
+                key={tab}
+                onClick={() => {
+                  setStatusFilter(tab);
+                  setPage(1);
+                }}
+                className={`px-2.5 py-1 text-xs font-mono rounded-xs transition-colors whitespace-nowrap ${
+                  statusFilter === tab
+                    ? 'bg-slate-900 text-white font-bold shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+          <div className="text-[11px] text-slate-500 font-mono whitespace-nowrap">
+            Showing <span className="font-semibold text-slate-800">{filteredInvoices.length}</span> invoices
+          </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="flex-1 relative max-w-md">
-            <Search size={14} className="absolute left-2.5 top-2 text-slate-400" />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
-              placeholder="Search invoice number, client name, GSTIN..."
+              placeholder="Search invoice no, customer, GSTIN..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
+              className="w-full h-9 pl-8 pr-3 text-xs bg-slate-50/70 border border-slate-200 rounded-xs focus:bg-white focus:outline-none focus:border-slate-900 transition-colors"
             />
           </div>
-          <div className="text-[11px] text-slate-500 font-mono">
-            Showing {filteredInvoices.length} invoices
+
+          <select
+            aria-label="Filter by customer"
+            value={customerFilter}
+            onChange={(e) => {
+              setCustomerFilter(e.target.value);
+              setPage(1);
+            }}
+            className="h-9 w-full sm:w-44 px-2.5 text-xs bg-slate-50/70 border border-slate-200 rounded-xs text-slate-800 focus:bg-white focus:outline-none focus:border-slate-900 truncate transition-colors"
+          >
+            <option value="">All Customers</option>
+            {customerFilterOptions.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter by date period"
+            value={datePeriod}
+            onChange={(e) => {
+              setDatePeriod(e.target.value as DatePeriodFilter);
+              setPage(1);
+            }}
+            className="h-9 w-full sm:w-36 px-2.5 text-xs bg-slate-50/70 border border-slate-200 rounded-xs text-slate-800 focus:bg-white focus:outline-none focus:border-slate-900 transition-colors"
+          >
+            {DATE_PERIOD_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+
+          <div className="relative w-full sm:w-48">
+            <ArrowUpDown size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            <select
+              aria-label="Sort invoices"
+              value={sortBy}
+              onChange={(e) => {
+                setSortBy(e.target.value as SortOption);
+                setPage(1);
+              }}
+              className="h-9 w-full pl-8 pr-2.5 text-xs bg-slate-50/70 border border-slate-200 rounded-xs text-slate-800 focus:bg-white focus:outline-none focus:border-slate-900 transition-colors"
+            >
+              {SORT_OPTIONS('Customer', 'Invoice No').map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
           </div>
+
+          {(searchQuery || customerFilter || datePeriod !== 'ALL' || sortBy !== 'date-desc') && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setCustomerFilter('');
+                setDatePeriod('ALL');
+                setSortBy('date-desc');
+                setPage(1);
+              }}
+              className="h-9 px-2.5 text-xs font-medium text-slate-600 hover:text-slate-950 hover:bg-slate-100 border border-slate-200 rounded-xs inline-flex items-center gap-1 transition-colors"
+              title="Reset filters"
+            >
+              <RotateCcw size={12} />
+              <span>Reset</span>
+            </button>
+          )}
         </div>
       </div>
 
       {/* Scrollable Invoices Table with Visible Vertical Scrollbar */}
       <div className="bg-white border border-slate-200 rounded-xs overflow-hidden shadow-2xs">
-        <div className="overflow-x-auto max-h-[175px] sm:max-h-[195px] overflow-y-scroll visible-table-scrollbar">
+        <div className="overflow-x-auto">
           <table className="w-full text-left swiss-table border-collapse text-xs">
             <thead className="sticky top-0 bg-slate-100 z-10 shadow-2xs border-b border-slate-200">
               <tr>
@@ -363,14 +671,14 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
                 <th className="text-right w-28 py-2">Taxable Amt</th>
                 <th className="text-right w-24 py-2">GST</th>
                 <th className="text-right w-32 py-2">Total Amount</th>
-                <th className="text-center w-28 py-2">Status</th>
-                <th className="text-right w-16 py-2"></th>
+                {/* <th className="text-center w-28 py-2">Status</th> */}
+                <th className="text-right w-24 py-2">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredInvoices.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-8 text-center text-slate-400 text-xs font-mono">
+                  <td colSpan={8} className="py-8 text-center text-slate-400 text-xs font-mono">
                     No invoices found matching criteria.
                   </td>
                 </tr>
@@ -382,7 +690,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
                     className="cursor-pointer hover:bg-slate-50 transition-colors"
                   >
                     <td className="font-mono font-bold text-slate-900 whitespace-nowrap py-2">
-                      {inv.invoiceNumber}
+                      {formatInvoiceNo(inv.invoiceNumber)}
                     </td>
                     <td className="text-xs py-2">
                       <div className="font-semibold text-slate-900 leading-tight">{inv.customerName}</div>
@@ -405,7 +713,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
                     <td className="text-right font-mono font-bold text-slate-950 whitespace-nowrap py-2">
                       {formatINR(inv.totalAmount)}
                     </td>
-                    <td className="text-center whitespace-nowrap py-2">
+                    {/* <td className="text-center whitespace-nowrap py-2">
                       <span
                         className={`px-2 py-0.5 text-[10px] font-mono rounded-xs font-semibold ${
                           inv.status === 'Paid'
@@ -419,15 +727,36 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
                       >
                         {inv.status === 'Sent' && isOverdue(inv) ? 'Overdue' : inv.status}
                       </span>
-                    </td>
+                    </td> */}
                     <td className="text-right whitespace-nowrap py-2" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        onClick={() => setSelectedInvoiceId(inv.id)}
-                        className="p-1 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-xs"
-                        title="View / Print Tax Invoice"
-                      >
-                        <Eye size={13} />
-                      </button>
+                      <div className="inline-flex items-center gap-1">
+                        {(inv.apiStatus !== 'PAID' && inv.apiStatus !== 'PARTIALLY_PAID') && (
+                          <button
+                            onClick={() => void handleOpenEditInvoice(inv)}
+                            className="p-1 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xs"
+                            title="Edit Invoice"
+                          >
+                            <Pencil size={13} />
+                          </button>
+                        )}
+                        <button
+                          onClick={() => setSelectedInvoiceId(inv.id)}
+                          className="p-1 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-xs"
+                          title="View / Print Tax Invoice"
+                        >
+                          <Eye size={13} />
+                        </button>
+                        {(inv.apiStatus !== 'PAID' && inv.apiStatus !== 'PARTIALLY_PAID') && (
+                          <button
+                            onClick={() => handleDeleteDraft(inv)}
+                            disabled={busyAction !== null}
+                            className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-50 rounded-xs"
+                            title="Delete Invoice"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -599,81 +928,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
         const canFinalize = isDraft && inv.items.length > 0;
         const canCancel = isFinalized || isPartiallyPaid;
 
-        const cust = customers.find((c) => c.id === inv.customerId);
-        const invoiceItems = inv.items.map((item: any, idx: number) => {
-          const qty = Number(item.quantity) || 1;
-          const rate = Number(item.unitPrice || item.rate) || 0;
-          const taxable = Number(item.taxableAmount || item.amount) || qty * rate;
-          const gstRate = Number(item.taxRate || item.gstRate) || 18;
-          const taxAmt = Number(item.taxAmount) || (taxable * gstRate) / 100;
-          return {
-            id: item.id || `item_${idx}`,
-            description: item.description || 'Line Item',
-            hsn: item.hsnSac || item.hsn || '9987',
-            quantity: qty,
-            unit: item.unit || 'NOS',
-            rate: rate,
-            discountPct: Number(item.discountPct) || 0,
-            gstRate: gstRate,
-            amount: taxable,
-            cgst: inv.isInterState ? 0 : taxAmt / 2,
-            sgst: inv.isInterState ? 0 : taxAmt / 2,
-            igst: inv.isInterState ? taxAmt : 0,
-            total: taxable + taxAmt,
-          };
-        });
-
-        const drawerFormData: InvoiceFormData = {
-          templateId: drawerTemplateId,
-          business: {
-            name: currentOrg?.name || 'ACME INDUSTRIES PVT LTD',
-            tradeName: currentOrg?.tradeName || '',
-            gstin: currentOrg?.gstin || '27AABCA1234F1Z5',
-            pan: currentOrg?.pan || 'AABCA1234F',
-            address: currentOrg?.address || 'Plot 42, MIDC Industrial Area',
-            city: currentOrg?.city || 'Mumbai',
-            state: currentOrg?.state || 'Maharashtra (27)',
-            pincode: currentOrg?.pincode || '400093',
-            email: currentOrg?.email || 'billing@acmeindustries.in',
-            phone: currentOrg?.phone || '+91 22 4589 0000',
-            bankName: currentOrg?.bankName || 'HDFC Bank Ltd',
-            accountNumber: currentOrg?.accountNumber || '50200012345678',
-            ifscCode: currentOrg?.ifscCode || 'HDFC0000060',
-            branch: currentOrg?.branch || 'MIDC Andheri East',
-            upiId: currentOrg?.upiId || 'acme@hdfcbank',
-          },
-          customer: {
-            id: inv.customerId,
-            name: inv.customerName,
-            tradeName: cust?.tradeName || '',
-            gstin: inv.customerGstin || cust?.gstin || 'UNREGISTERED',
-            pan: cust?.pan || '',
-            billingAddress: cust?.address || 'Corporate Park, Industrial Estate',
-            shippingAddress: cust?.address || 'Corporate Park, Industrial Estate',
-            city: cust?.city || 'Mumbai',
-            state: cust?.state || inv.placeOfSupply || 'Maharashtra (27)',
-            pincode: '',
-            email: cust?.email || '',
-            phone: cust?.phone || '',
-            placeOfSupply: inv.placeOfSupply || cust?.state || 'Maharashtra (27)',
-          },
-          metadata: {
-            invoiceNumber: inv.invoiceNumber,
-            invoiceDate: inv.date,
-            dueDate: inv.dueDate,
-            poNumber: 'PO-' + (inv.invoiceNumber.replace(/\D/g, '') || '901'),
-            paymentTerms: inv.paymentTerms || 'Net 30 Days',
-            reverseCharge: !!inv.reverseCharge,
-            isInterstate: !!inv.isInterState,
-          },
-          items: invoiceItems,
-          additionalDiscount: 0,
-          shippingCharges: 0,
-          notes: inv.notes || 'Thank you for your business.',
-          termsAndConditions: inv.termsAndConditions || '1. Payment within 30 days of invoice date.\n2. Interest @ 18% p.a. on overdue payments.\n3. Subject to Mumbai Jurisdiction.',
-          authorizedSignatory: currentUser?.name || 'Authorized Signatory',
-          signatoryTitle: 'Authorized Signatory / Finance Director',
-        };
+        const drawerFormData = buildInvoiceFormData(inv);
 
         const drawerCalculations = recalculateInvoice(drawerFormData);
 
@@ -691,7 +946,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
                     <span className="text-xs font-mono font-bold uppercase bg-neutral-900 text-white px-2 py-0.5 rounded-xs">
                       TAX INVOICE
                     </span>
-                    <span className="font-mono font-bold text-neutral-900">{inv.invoiceNumber}</span>
+                    <span className="font-mono font-bold text-neutral-900">{formatInvoiceNo(inv.invoiceNumber)}</span>
                   </div>
 
                   {/* Template Switcher Pills */}
@@ -713,7 +968,12 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
 
                   <div className="flex items-center gap-2">
                     <button
-                      onClick={() => printInvoiceDocument('.printable-invoice-root')}
+                      onClick={() =>
+                        printInvoiceDocument(
+                          '.printable-invoice-root',
+                          formatInvoiceNo(selectedInvoice.invoiceNumber),
+                        )
+                      }
                       className="p-1.5 text-neutral-700 hover:text-neutral-900 border border-neutral-300 hover:bg-neutral-50 rounded-xs flex items-center gap-1 text-xs font-mono"
                     >
                       <Printer size={13} />
@@ -776,6 +1036,23 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
                         <span className="text-[11px] font-mono text-amber-700">
                           Loading line items before finalize is available...
                         </span>
+                      )}
+                      {(inv.apiStatus !== 'PAID' && inv.apiStatus !== 'PARTIALLY_PAID') && (
+                        <button
+                          onClick={() => {
+                            setSelectedInvoiceId(null);
+                            setEditingDraftData({
+                              id: inv.id,
+                              formData: drawerFormData,
+                            });
+                          }}
+                          disabled={busyAction !== null || inv.items.length === 0}
+                          className="px-3 py-1.5 bg-neutral-900 disabled:opacity-50 text-white hover:bg-neutral-800 text-xs font-semibold rounded-xs font-mono flex items-center gap-1.5"
+                          title="Edit all details and line items of this invoice"
+                        >
+                          <Pencil size={13} />
+                          <span>Edit Invoice</span>
+                        </button>
                       )}
                       <button
                         onClick={() => {

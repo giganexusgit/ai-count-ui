@@ -171,7 +171,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({ navigate }) => {
     const catName = categoryNameById.get(exp.categoryId) || '';
     if (categoryFilter !== 'All' && catName !== categoryFilter) return false;
     if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
+      const q = searchQuery.trim().toLowerCase();
       const desc = (exp.items?.[0]?.description || '').toLowerCase();
       return (
         exp.expenseNumber.toLowerCase().includes(q) ||
@@ -452,7 +452,10 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({ navigate }) => {
               type="text"
               placeholder="Search expenses by vendor or description..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
               className="w-full pl-9 pr-4 py-2 text-xs border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
             />
           </div>
@@ -461,7 +464,10 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({ navigate }) => {
             <span className="text-slate-500">Category:</span>
             <select
               value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
+              onChange={(e) => {
+                setCategoryFilter(e.target.value);
+                setPage(1);
+              }}
               className="px-2.5 py-1.5 border border-slate-300 rounded-xs bg-white text-slate-800 focus:outline-none"
             >
               <option value="All">All Expense Heads</option>

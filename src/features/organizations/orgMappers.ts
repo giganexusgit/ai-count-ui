@@ -50,6 +50,8 @@ export const toUiOrganization = (org: OrganizationResponse): Organization => ({
   gstRegistrationDate: org.gst_registration_date || '',
   brandManagementEnabled: Boolean(org.brand_management_enabled),
   allowNegativeStock: Boolean(org.allow_negative_stock),
+  creditNotesEnabled: org.credit_notes_enabled !== false,
+  debitNotesEnabled: org.debit_notes_enabled !== false,
   bankName: org.bank_name || '',
   accountNumber: org.account_number || '',
   ifscCode: org.ifsc_code || '',
@@ -57,6 +59,9 @@ export const toUiOrganization = (org: OrganizationResponse): Organization => ({
   upiId: org.upi_id || '',
   email: org.email || '',
   phone: org.phone || '',
+  logoUrl: org.branding?.logoUrl || org.logo_url || undefined,
+  showLogoOnDocuments: org.branding ? org.branding.showLogoOnDocuments : true,
+  logoSize: org.branding?.logoSize ?? org.logo_size ?? 40,
   createdAt: org.created_at,
   userRole: 'Owner',
 });

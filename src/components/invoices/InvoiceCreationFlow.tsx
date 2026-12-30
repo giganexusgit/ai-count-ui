@@ -16,12 +16,19 @@ import { useAccounting } from '../../context/AccountingContext';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import {
   createInvoice,
+  updateInvoice,
   finalizeInvoice,
 } from '../../features/invoices/invoicesSlice';
+import { fetchProducts } from '../../features/products/productsSlice';
+import {
+  fetchInventoryMovements,
+  fetchLowStockProducts,
+} from '../../features/inventory/inventorySlice';
 import { toCreateInvoiceRequestFromForm } from '../../features/invoices/invoiceMappers';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { formatINR } from '../../utils/formatters';
 import { printInvoiceDocument } from '../../utils/printInvoice';
+import { invoicesApi } from '../../api/invoicesApi';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -33,20 +40,28 @@ import {
   Loader2,
   AlertCircle,
   Eye,
+  Pencil,
 } from 'lucide-react';
 
 interface InvoiceCreationFlowProps {
   onBackToSales?: () => void;
   onInvoiceCreated?: (invoiceId: string) => void;
+  initialInvoiceId?: string;
+  initialFormData?: InvoiceFormData;
 }
 
 export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
   onBackToSales,
   onInvoiceCreated,
+  initialInvoiceId,
+  initialFormData,
 }) => {
   const { currentOrg } = useAccounting();
   const dispatch = useAppDispatch();
   const apiCustomers = useAppSelector((state) => state.customers.items);
+  const [editingInvoiceId, setEditingInvoiceId] = useState<string | null>(
+    initialInvoiceId ?? null,
+  );
 
   // High-level mode: 'wizard' (Form only) vs 'preview' (Full invoice preview)
   // CRITICAL: Initial load starts directly in 'wizard' mode with NO preview rendered.
@@ -55,6 +70,9 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
 
   // Invoice form draft state - clean single-screen defaults
   const [formData, setFormData] = useState<InvoiceFormData>(() => {
+    if (initialFormData) {
+      return initialFormData;
+    }
     const today = new Date().toISOString().slice(0, 10);
     const due = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
     const base: InvoiceFormData = {
@@ -77,17 +95,20 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
       },
       metadata: {
         ...INITIAL_MOCK_INVOICE.metadata,
+        invoiceNumber: '',
+        poNumber: '',
         invoiceDate: today,
         dueDate: due,
         isInterstate: false,
       },
       additionalDiscount: 0,
+      additionalDiscountType: 'AMOUNT',
       shippingCharges: 0,
       items: [
         {
           id: '1',
           description: '',
-          hsn: '',
+          hsn: '40111010',
           quantity: 1,
           unit: 'Pieces',
           rate: 0,
@@ -118,6 +139,9 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
         ifscCode: currentOrg.ifscCode || base.business.ifscCode,
         branch: currentOrg.branch || base.business.branch,
         upiId: currentOrg.upiId || base.business.upiId,
+        logoUrl: currentOrg.logoUrl,
+        showLogoOnDocuments: currentOrg.showLogoOnDocuments ?? true,
+        logoSize: currentOrg.logoSize ?? 40,
       };
     }
     return base;
@@ -144,10 +168,36 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
           ifscCode: currentOrg.ifscCode || prev.business.ifscCode,
           branch: currentOrg.branch || prev.business.branch,
           upiId: currentOrg.upiId || prev.business.upiId,
+          logoUrl: currentOrg.logoUrl,
+          showLogoOnDocuments: currentOrg.showLogoOnDocuments ?? true,
+          logoSize: currentOrg.logoSize ?? 40,
         },
       }));
     }
   }, [currentOrg]);
+
+  // Auto-fetch next sequential invoice number (WT2627XXX) when creating a new invoice
+  useEffect(() => {
+    if (initialInvoiceId) return;
+    let active = true;
+    void invoicesApi
+      .getNextNumber()
+      .then((res) => {
+        if (!active || !res?.invoiceNumber) return;
+        setFormData((prev) =>
+          prev.metadata.invoiceNumber
+            ? prev
+            : {
+                ...prev,
+                metadata: { ...prev.metadata, invoiceNumber: res.invoiceNumber },
+              },
+        );
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, [initialInvoiceId]);
 
   // Save state
   const [isSaving, setIsSaving] = useState<boolean>(false);
@@ -169,9 +219,7 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
   const handleGenerateInvoice = async () => {
     if (isSaving) return;
 
-    const customerId = formData.customer.id && apiCustomers.some((c) => c.id === formData.customer.id)
-      ? formData.customer.id
-      : '';
+    const customerId = formData.customer.id || '';
     if (!customerId) {
       setSaveError('Please select a customer before saving the invoice.');
       return;
@@ -184,19 +232,35 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
     setIsSaving(true);
     setSaveError('');
     try {
-      const created = await dispatch(
-        createInvoice(toCreateInvoiceRequestFromForm(formData, customerId)),
-      ).unwrap();
+      const payload = toCreateInvoiceRequestFromForm(formData, customerId);
+      const saved = editingInvoiceId
+        ? await dispatch(
+            updateInvoice({ id: editingInvoiceId, payload }),
+          ).unwrap()
+        : await dispatch(createInvoice(payload)).unwrap();
 
+      const wasEditing = Boolean(editingInvoiceId);
+      setEditingInvoiceId(saved.id);
+      setFormData((prev) => ({
+        ...prev,
+        metadata: {
+          ...prev.metadata,
+          invoiceNumber: saved.invoiceNumber,
+        },
+      }));
+      if (wasEditing && onInvoiceCreated) {
+        onInvoiceCreated(saved.id);
+        return;
+      }
       setGeneratedInvoice({
-        id: created.id,
-        invoiceNumber: created.invoiceNumber,
-        customerName: created.customerNameSnapshot || formData.customer.name,
-        grandTotal: Number(created.grandTotal),
+        id: saved.id,
+        invoiceNumber: saved.invoiceNumber,
+        customerName: saved.customerNameSnapshot || formData.customer.name,
+        grandTotal: Number(saved.grandTotal),
         templateId: formData.templateId,
       });
     } catch (err) {
-      setSaveError(getApiErrorMessage(err, 'Failed to create the invoice draft.'));
+      setSaveError(getApiErrorMessage(err, 'Failed to save the invoice draft.'));
     } finally {
       setIsSaving(false);
     }
@@ -341,7 +405,7 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-base font-bold text-neutral-950 tracking-tight flex items-center gap-2">
-                <span>Create Tax Invoice</span>
+                <span>{editingInvoiceId ? 'Edit Tax Invoice' : 'Create Tax Invoice'}</span>
                 <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-800 border border-neutral-300">
                   Draft
                 </span>
@@ -394,7 +458,9 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
             ) : (
               <>
                 <FileCheck size={14} />
-                <span>Save Draft ({formatINR(calculations.grandTotal, false)})</span>
+                <span>
+                  {editingInvoiceId ? 'Update Invoice' : 'Save Draft'} ({formatINR(calculations.grandTotal, false)})
+                </span>
               </>
             )}
           </button>
@@ -463,10 +529,27 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
               </p>
             </div>
 
-            <div className="flex items-center justify-center gap-2 pt-2">
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => printInvoiceDocument('.printable-invoice-root')}
+                onClick={() => {
+                  setGeneratedInvoice(null);
+                  setEditorMode('wizard');
+                }}
+                className="py-2 px-3 bg-white border border-neutral-300 hover:bg-neutral-50 text-neutral-800 rounded-xs text-xs font-mono font-medium flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <Pencil size={13} />
+                <span>Edit Invoice</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  printInvoiceDocument(
+                    '.printable-invoice-root',
+                    generatedInvoice?.invoiceNumber,
+                  )
+                }
                 className="flex-1 py-2 px-3 bg-white border border-neutral-300 hover:bg-neutral-50 text-neutral-800 rounded-xs text-xs font-mono font-medium flex items-center justify-center gap-1.5 transition-colors"
               >
                 <Printer size={13} />
@@ -481,6 +564,8 @@ export const InvoiceCreationFlow: React.FC<InvoiceCreationFlowProps> = ({
                   setIsSaving(true);
                   try {
                     await dispatch(finalizeInvoice(generatedInvoice.id)).unwrap();
+                    void dispatch(fetchInventoryMovements({ force: true }));
+                    void dispatch(fetchLowStockProducts({ force: true }));
                     const id = generatedInvoice.id;
                     setGeneratedInvoice(null);
                     if (onInvoiceCreated) onInvoiceCreated(id);

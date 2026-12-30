@@ -351,11 +351,25 @@ export function recalculateInvoice(data: InvoiceFormData): InvoiceCalculations {
     }
   });
 
-  const additionalDiscount = Number(data.additionalDiscount) || 0;
   const shippingCharges = Number(data.shippingCharges) || 0;
+  const preDiscountTotal = Math.max(0, taxableAmount + shippingCharges + totalCgst + totalSgst + totalIgst);
+  const rawDiscountInput = Math.max(0, Number(data.additionalDiscount) || 0);
+  const additionalDiscount =
+    data.additionalDiscountType === 'PERCENT'
+      ? Math.round(((preDiscountTotal * Math.min(100, rawDiscountInput)) / 100) * 100) / 100
+      : Math.min(preDiscountTotal, Math.round(rawDiscountInput * 100) / 100);
 
-  const totalTax = totalCgst + totalSgst + totalIgst;
-  const rawTotal = Math.max(0, taxableAmount - additionalDiscount + shippingCharges + totalTax);
+  const scale =
+    additionalDiscount > 0 && preDiscountTotal > 0
+      ? Math.max(0, (preDiscountTotal - additionalDiscount) / preDiscountTotal)
+      : 1;
+
+  const scaledTaxableAmount = Math.round(taxableAmount * scale * 100) / 100;
+  const scaledCgst = Math.round(totalCgst * scale * 100) / 100;
+  const scaledSgst = Math.round(totalSgst * scale * 100) / 100;
+  const scaledIgst = Math.round(totalIgst * scale * 100) / 100;
+  const totalTax = Math.round((scaledCgst + scaledSgst + scaledIgst) * 100) / 100;
+  const rawTotal = Math.max(0, preDiscountTotal - additionalDiscount);
   const roundedGrandTotal = Math.round(rawTotal);
   const roundOff = Math.round((roundedGrandTotal - rawTotal) * 100) / 100;
 
@@ -366,11 +380,11 @@ export function recalculateInvoice(data: InvoiceFormData): InvoiceCalculations {
     itemDiscounts: Math.round(itemDiscounts * 100) / 100,
     additionalDiscount,
     shippingCharges,
-    taxableAmount: Math.round(taxableAmount * 100) / 100,
-    totalCgst: Math.round(totalCgst * 100) / 100,
-    totalSgst: Math.round(totalSgst * 100) / 100,
-    totalIgst: Math.round(totalIgst * 100) / 100,
-    totalTax: Math.round(totalTax * 100) / 100,
+    taxableAmount: scaledTaxableAmount,
+    totalCgst: scaledCgst,
+    totalSgst: scaledSgst,
+    totalIgst: scaledIgst,
+    totalTax,
     rawTotal: Math.round(rawTotal * 100) / 100,
     roundOff,
     grandTotal: roundedGrandTotal,

@@ -16,16 +16,26 @@ export const CompactTemplate: React.FC<TemplateProps> = ({ data, calculations })
       <div>
         {/* Compact Top Header */}
         <div className="border-b border-neutral-900 pb-2 mb-2 flex justify-between items-start">
-          <div>
-            <div className="text-[8.5px] uppercase text-neutral-500 font-bold">GST TAX INVOICE</div>
-            <h1 className="text-sm font-bold text-neutral-950 uppercase font-sans">
-              {business.name || 'ACME INDUSTRIES PVT LTD'}
-            </h1>
+          <div className="flex items-start gap-2.5">
+            {business.showLogoOnDocuments !== false && business.logoUrl && (
+              <img
+                src={business.logoUrl}
+                alt={business.name || 'Company Logo'}
+                style={{ maxHeight: `${business.logoSize ?? 40}px` }}
+                className="w-auto object-contain shrink-0"
+              />
+            )}
+            <div>
+              <div className="text-[8.5px] uppercase text-neutral-500 font-bold">GST TAX INVOICE</div>
+              <h1 className="text-sm font-bold text-neutral-950 uppercase font-sans">
+                {business.name || 'ACME INDUSTRIES PVT LTD'}
+              </h1>
             <div className="text-[9.5px] text-neutral-700">
               {business.address}, {business.city}, {business.state}
             </div>
             <div className="text-[9px] text-neutral-600">
               GSTIN: <strong>{business.gstin}</strong> | PAN: {business.pan} | Ph: {business.phone}
+            </div>
             </div>
           </div>
 
@@ -41,8 +51,8 @@ export const CompactTemplate: React.FC<TemplateProps> = ({ data, calculations })
         <div className="border border-neutral-300 p-2 mb-2 grid grid-cols-2 gap-2 bg-neutral-50/50 text-[9.5px]">
           <div>
             <span className="text-[8px] text-neutral-400 uppercase font-bold block">BUYER / CONSIGNEE</span>
-            <div className="font-bold text-neutral-900">{customer.name}</div>
-            <div className="text-neutral-700 truncate">{customer.billingAddress}</div>
+            <div className="font-bold text-neutral-900 uppercase">{customer.name}</div>
+            <div className="text-neutral-700 break-words">{customer.billingAddress}</div>
             <div className="text-neutral-700">{customer.city}, {customer.state}</div>
             <div className="font-bold text-neutral-950 mt-0.5">GSTIN: {customer.gstin || 'UNREGISTERED'}</div>
           </div>
@@ -122,6 +132,12 @@ export const CompactTemplate: React.FC<TemplateProps> = ({ data, calculations })
               <span>Taxable Value:</span>
               <span>{formatINR(calculations.taxableAmount)}</span>
             </div>
+            {calculations.additionalDiscount > 0 && (
+              <div className="flex justify-between text-emerald-700">
+                <span>Bill Discount:</span>
+                <span>- {formatINR(calculations.additionalDiscount)}</span>
+              </div>
+            )}
             {!isInterstate ? (
               <>
                 <div className="flex justify-between text-neutral-600">

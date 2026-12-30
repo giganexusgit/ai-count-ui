@@ -1,43 +1,34 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  Building2,
-  Users,
-  Shield,
-  Layers,
-  Key,
   CheckCircle2,
   Plus,
   Save,
-  Trash2,
   AlertCircle,
-  FileCheck2,
-  Lock
+  Upload,
+  Trash2,
+  Image as ImageIcon,
+  Loader2,
+  X,
 } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
-import { UserRole } from '../../types';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { fetchCurrentOrganization } from '../../features/organizations/organizationsSlice';
-import {
-  fetchMemberships,
-  createInvitation,
-  updateMemberRole,
-  deleteMembership,
-  transferMembershipOwnership,
-} from '../../features/memberships/membershipsSlice';
-import type { Membership } from '../../api/membershipsTypes';
+import { organizationsApi } from '../../api/organizationsApi';
+import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 
 interface SettingsViewProps {
   navigate: (route: string) => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
-  const { currentOrg, currentUser, updateOrganization } = useAccounting();
+  const { currentOrg, updateOrganization } = useAccounting();
   const dispatch = useAppDispatch();
   const { currentStatus, error: orgError } = useAppSelector((state) => state.organizations);
-  const membershipsState = useAppSelector((state) => state.memberships);
-  const memberships = membershipsState.list;
 
-  const [activeTab, setActiveTab] = useState<'profile' | 'users' | 'coa' | 'integrations'>('profile');
+  const [activeTab, setActiveTab] = useState<'profile' | 'preferences' | 'coa' | 'integrations'>(() => {
+    const p = window.location.pathname;
+    return p === '/settings/preferences' || p === '/settings/modules' ? 'preferences' : 'profile';
+  });
 
   // Org Profile State
   const [name, setName] = useState(currentOrg?.name || '');
@@ -48,11 +39,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
   const [city, setCity] = useState(currentOrg?.city || '');
   const [state, setState] = useState(currentOrg?.state || '');
   const [pincode, setPincode] = useState(currentOrg?.pincode || '');
+  const [phone, setPhone] = useState(currentOrg?.phone || '');
+  const [email, setEmail] = useState(currentOrg?.email || '');
   const [brandManagementEnabled, setBrandManagementEnabled] = useState(
     Boolean(currentOrg?.brandManagementEnabled),
   );
   const [allowNegativeStock, setAllowNegativeStock] = useState(
     Boolean(currentOrg?.allowNegativeStock),
+  );
+  const [creditNotesEnabled, setCreditNotesEnabled] = useState(
+    currentOrg?.creditNotesEnabled !== false,
+  );
+  const [debitNotesEnabled, setDebitNotesEnabled] = useState(
+    currentOrg?.debitNotesEnabled !== false,
   );
   const [bankName, setBankName] = useState(currentOrg?.bankName || '');
   const [accountNumber, setAccountNumber] = useState(currentOrg?.accountNumber || '');
@@ -60,6 +59,151 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
   const [branch, setBranch] = useState(currentOrg?.branch || '');
   const [upiId, setUpiId] = useState(currentOrg?.upiId || '');
   const [savedSuccess, setSavedSuccess] = useState(false);
+
+  // Company Branding State
+  const logoInputRef = useRef<HTMLInputElement>(null);
+  const [brandingLogoUrl, setBrandingLogoUrl] = useState<string | null>(
+    currentOrg?.logoUrl || null,
+  );
+  const [showLogoOnDocuments, setShowLogoOnDocuments] = useState<boolean>(
+    currentOrg?.showLogoOnDocuments ?? true,
+  );
+  const [logoSize, setLogoSize] = useState<number>(
+    currentOrg?.logoSize ?? 40,
+  );
+  const [pendingLogoFile, setPendingLogoFile] = useState<File | null>(null);
+  const [pendingPreviewUrl, setPendingPreviewUrl] = useState<string | null>(null);
+  const [brandingLoading, setBrandingLoading] = useState(false);
+  const [brandingUploading, setBrandingUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number>(0);
+  const [brandingSuccess, setBrandingSuccess] = useState('');
+  const [brandingError, setBrandingError] = useState('');
+
+  useEffect(() => {
+    if (!currentOrg?.id) return;
+    let active = true;
+    setBrandingLoading(true);
+    setPendingLogoFile(null);
+    setPendingPreviewUrl(null);
+    setBrandingError('');
+    setBrandingSuccess('');
+    void organizationsApi
+      .getBranding()
+      .then((res) => {
+        if (!active) return;
+        setBrandingLogoUrl(res.logoUrl || null);
+        setShowLogoOnDocuments(res.showLogoOnDocuments);
+        setLogoSize(res.logoSize ?? 40);
+      })
+      .catch(() => {
+        if (!active) return;
+        setBrandingLogoUrl(currentOrg.logoUrl || null);
+        setShowLogoOnDocuments(currentOrg.showLogoOnDocuments ?? true);
+        setLogoSize(currentOrg.logoSize ?? 40);
+      })
+      .finally(() => {
+        if (active) setBrandingLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentOrg?.id]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingPreviewUrl) {
+        URL.revokeObjectURL(pendingPreviewUrl);
+      }
+    };
+  }, [pendingPreviewUrl]);
+
+  const handleSelectLogoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setBrandingError('');
+    setBrandingSuccess('');
+
+    const allowedTypes = ['image/png', 'image/jpeg', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) {
+      setBrandingError('Unsupported file format. Please choose a PNG, JPG, JPEG, or WebP image.');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setBrandingError('File size exceeds the 2 MB limit.');
+      return;
+    }
+
+    if (pendingPreviewUrl) {
+      URL.revokeObjectURL(pendingPreviewUrl);
+    }
+    setPendingLogoFile(file);
+    setPendingPreviewUrl(URL.createObjectURL(file));
+  };
+
+  const handleSaveBranding = async () => {
+    if (brandingUploading) return;
+    setBrandingUploading(true);
+    setUploadProgress(0);
+    setBrandingError('');
+    setBrandingSuccess('');
+
+    try {
+      let latestUrl = brandingLogoUrl;
+      if (pendingLogoFile) {
+        const uploaded = await organizationsApi.uploadBrandingLogo(
+          pendingLogoFile,
+          (pct) => setUploadProgress(pct),
+        );
+        latestUrl = uploaded.logoUrl || null;
+        setBrandingLogoUrl(latestUrl);
+        if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
+        setPendingLogoFile(null);
+        setPendingPreviewUrl(null);
+      }
+
+      const updated = await organizationsApi.updateBranding({
+        showLogoOnDocuments,
+        logoSize,
+      });
+      setBrandingLogoUrl(updated.logoUrl || latestUrl || null);
+      setShowLogoOnDocuments(updated.showLogoOnDocuments);
+      setLogoSize(updated.logoSize ?? logoSize);
+      await dispatch(fetchCurrentOrganization({ force: true })).unwrap();
+      setBrandingSuccess('Company branding settings saved.');
+    } catch (err) {
+      setBrandingError(getApiErrorMessage(err, 'Failed to save company branding.'));
+    } finally {
+      setBrandingUploading(false);
+      setUploadProgress(0);
+    }
+  };
+
+  const handleRemoveLogo = async () => {
+    if (brandingUploading) return;
+    if (pendingLogoFile) {
+      if (pendingPreviewUrl) URL.revokeObjectURL(pendingPreviewUrl);
+      setPendingLogoFile(null);
+      setPendingPreviewUrl(null);
+      return;
+    }
+    if (!window.confirm('Remove the company logo for this business?')) return;
+
+    setBrandingUploading(true);
+    setBrandingError('');
+    setBrandingSuccess('');
+    try {
+      await organizationsApi.deleteBrandingLogo();
+      setBrandingLogoUrl(null);
+      await dispatch(fetchCurrentOrganization({ force: true })).unwrap();
+      setBrandingSuccess('Company logo removed.');
+    } catch (err) {
+      setBrandingError(getApiErrorMessage(err, 'Failed to remove company logo.'));
+    } finally {
+      setBrandingUploading(false);
+    }
+  };
   const [isSubmittingProfile, setIsSubmittingProfile] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
 
@@ -81,8 +225,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
       setCity(currentOrg.city || '');
       setState(currentOrg.state || '');
       setPincode(currentOrg.pincode || '');
+      setPhone(currentOrg.phone || '');
+      setEmail(currentOrg.email || '');
       setBrandManagementEnabled(Boolean(currentOrg.brandManagementEnabled));
       setAllowNegativeStock(Boolean(currentOrg.allowNegativeStock));
+      setCreditNotesEnabled(currentOrg.creditNotesEnabled !== false);
+      setDebitNotesEnabled(currentOrg.debitNotesEnabled !== false);
       setBankName(currentOrg.bankName || '');
       setAccountNumber(currentOrg.accountNumber || '');
       setIfscCode(currentOrg.ifscCode || '');
@@ -91,36 +239,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
     }
   }, [currentOrg]);
 
-  // Invite user state
-  const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
-  const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState<UserRole>('Accountant');
-  const [inviteError, setInviteError] = useState<string | null>(null);
-  const [memberBusyId, setMemberBusyId] = useState<string | null>(null);
+  // Sample standard Chart of Accounts
 
-  // Team roster comes from GET /memberships. Role UUIDs are learned from the
-  // roster itself (each membership carries its role id + name), the only role
-  // source the existing frontend API layer exposes.
-  useEffect(() => {
-    if (activeTab === 'users' && membershipsState.listStatus === 'idle') {
-      void dispatch(fetchMemberships());
-    }
-  }, [activeTab, membershipsState.listStatus, dispatch]);
-
-  const roleIdFor = (uiRole: UserRole): string | undefined =>
-    memberships.find((m) => m.role?.name?.toUpperCase() === uiRole.toUpperCase())?.role?.id;
-
-  const roleOptions = Array.from(
-    new Map(memberships.map((m) => [m.role?.name ?? '', m.role])).values(),
-  ).filter((r): r is NonNullable<Membership['role']> => r != null && r.name.toUpperCase() !== 'OWNER');
-
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (currentOrg && !isSubmittingProfile) {
       setIsSubmittingProfile(true);
       setProfileError(null);
       try {
-        updateOrganization(currentOrg.id, {
+        await updateOrganization(currentOrg.id, {
           name,
           tradeName,
           gstin,
@@ -129,6 +256,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
           city,
           state,
           pincode,
+          phone,
+          email,
           brandManagementEnabled,
           allowNegativeStock,
           bankName,
@@ -139,85 +268,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
         });
         setSavedSuccess(true);
         setTimeout(() => setSavedSuccess(false), 2500);
-      } catch {
-        setProfileError('Unable to update the organization profile. Please try again.');
+      } catch (err: any) {
+        setProfileError(err?.message || 'Unable to update the organization profile. Please try again.');
       } finally {
         setIsSubmittingProfile(false);
       }
-    }
-  };
-
-  const handleInvite = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inviteEmail || !currentOrg) return;
-    const roleId = roleIdFor(inviteRole);
-    if (!roleId) {
-      setInviteError(
-        `No "${inviteRole}" role is available in this organization yet. Available roles: ${
-          roleOptions.map((r) => r.name).join(', ') || 'none loaded'
-        }.`,
-      );
-      return;
-    }
-    setInviteError(null);
-    setMemberBusyId('invite');
-    try {
-      await dispatch(createInvitation({ email: inviteEmail.trim(), roleId })).unwrap();
-      setIsInviteModalOpen(false);
-      setInviteEmail('');
-      void dispatch(fetchMemberships());
-    } catch (err: any) {
-      setInviteError(err?.message || 'Failed to send invitation.');
-    } finally {
-      setMemberBusyId(null);
-    }
-  };
-
-  const handleRoleChange = async (membership: Membership, newRoleName: string) => {
-    if (!membership.role || membership.role.name === newRoleName) return;
-    const targetRoleId = memberships.find((m) => m.role?.name === newRoleName)?.role?.id;
-    if (!targetRoleId) return;
-    setMemberBusyId(membership.id);
-    try {
-      await dispatch(
-        updateMemberRole({ id: membership.id, payload: { roleId: targetRoleId } }),
-      ).unwrap();
-      void dispatch(fetchMemberships());
-    } catch (err: any) {
-      window.alert(err?.message || 'Failed to update member role.');
-    } finally {
-      setMemberBusyId(null);
-    }
-  };
-
-  const handleRemoveMember = async (membership: Membership) => {
-    if (!window.confirm('Remove this member from the organization?')) return;
-    setMemberBusyId(membership.id);
-    try {
-      await dispatch(deleteMembership({ id: membership.id })).unwrap();
-      void dispatch(fetchMemberships());
-    } catch (err: any) {
-      window.alert(err?.message || 'Failed to remove member.');
-    } finally {
-      setMemberBusyId(null);
-    }
-  };
-
-  const handleTransferOwnership = async (membership: Membership) => {
-    if (
-      !window.confirm(
-        'Transfer organization ownership to this member? You will lose OWNER privileges.',
-      )
-    )
-      return;
-    setMemberBusyId(membership.id);
-    try {
-      await dispatch(transferMembershipOwnership({ id: membership.id })).unwrap();
-      void dispatch(fetchMemberships());
-    } catch (err: any) {
-      window.alert(err?.message || 'Failed to transfer ownership.');
-    } finally {
-      setMemberBusyId(null);
     }
   };
 
@@ -240,7 +295,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
             Organization Settings & Tenant Administration
           </h1>
           <p className="text-xs text-slate-500 font-mono mt-1">
-            Configure {currentOrg?.name}, statutory identifiers, RBAC permissions, and chart of accounts
+            Configure {currentOrg?.name}, statutory identifiers, and chart of accounts
           </p>
         </div>
 
@@ -264,7 +319,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
         <div className="flex items-center gap-1 border-b border-slate-200 pb-3 overflow-x-auto">
           {[
             { id: 'profile', label: 'Organization Profile' },
-            { id: 'users', label: 'Team & RBAC Roles' },
+            { id: 'preferences', label: 'Preferences › Modules' },
             { id: 'coa', label: 'Chart of Accounts' },
             { id: 'integrations', label: 'Banking & GST APIs' },
           ].map((tab) => (
@@ -284,7 +339,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
 
         {/* Tab 1: Organization Profile */}
         {activeTab === 'profile' && (
-          <form onSubmit={handleSaveProfile} className="pt-6 max-w-2xl space-y-4 text-xs">
+          <div className="pt-6 max-w-2xl space-y-8 text-xs">
+          <form onSubmit={handleSaveProfile} className="space-y-4">
             {savedSuccess && (
               <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xs flex items-center gap-2">
                 <CheckCircle2 size={16} className="text-emerald-700" />
@@ -400,6 +456,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
                   value={pincode}
                   onChange={(e) => setPincode(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono focus:outline-none focus:border-slate-900"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  Contact Number (Displayed on Invoices)
+                </label>
+                <input
+                  type="text"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="e.g. 8692936320"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xs font-mono focus:outline-none focus:border-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  Email ID (Displayed on Invoices)
+                </label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="e.g. mdhajrat079@gmail.com"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
                 />
               </div>
             </div>
@@ -521,124 +604,291 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
               </button>
             </div>
           </form>
-        )}
 
-        {/* Tab 2: Users & Roles */}
-        {activeTab === 'users' && (
-          <div className="pt-6 space-y-6">
-            <div className="flex items-center justify-between">
+          {/* Company Branding Section */}
+          <div className="border border-slate-200 rounded-xs p-5 bg-slate-50/60 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">
-                  Tenant Users & Access Privileges
+                <h3 className="text-sm font-bold text-slate-950 flex items-center gap-2">
+                  <ImageIcon size={15} />
+                  <span>Company Branding</span>
                 </h3>
-                <p className="text-xs text-slate-500 font-mono">
-                  Role-based access control (RBAC): Owner, Admin, Accountant, Viewer
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Upload a logo for <strong>{currentOrg?.name || 'this business'}</strong> (PNG, JPG, JPEG, WebP • Max 2 MB).
                 </p>
               </div>
-
-              <button
-                onClick={() => setIsInviteModalOpen(true)}
-                className="bg-slate-950 hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-2 rounded-xs flex items-center gap-1.5 transition-colors"
-              >
-                <Plus size={14} />
-                <span>Invite Team Member</span>
-              </button>
+              {brandingLoading && (
+                <Loader2 size={14} className="animate-spin text-slate-400" />
+              )}
             </div>
 
-            <div className="border border-slate-200 rounded-xs overflow-hidden">
-              {membershipsState.listStatus === 'loading' && memberships.length === 0 && (
-                <div className="px-4 py-8 text-center text-xs font-mono text-slate-500">
-                  Loading team members from server…
-                </div>
-              )}
-              {membershipsState.listStatus === 'failed' && membershipsState.error && (
-                <div className="px-4 py-3 bg-red-50 border-b border-red-200 text-xs text-red-700 flex items-center justify-between">
-                  <span>{membershipsState.error.message}</span>
+            {brandingSuccess && (
+              <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xs flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2">
+                  <CheckCircle2 size={14} className="text-emerald-700 shrink-0" />
+                  <span>{brandingSuccess}</span>
+                </span>
+                <button type="button" onClick={() => setBrandingSuccess('')} className="p-0.5">
+                  <X size={13} />
+                </button>
+              </div>
+            )}
+
+            {brandingError && (
+              <div className="p-2.5 bg-red-50 border border-red-200 text-red-800 rounded-xs flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2">
+                  <AlertCircle size={14} className="text-red-600 shrink-0" />
+                  <span>{brandingError}</span>
+                </span>
+                <button type="button" onClick={() => setBrandingError('')} className="p-0.5">
+                  <X size={13} />
+                </button>
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
+              {/* Logo Preview Box (supports transparent PNGs & preserves aspect ratio) */}
+              <div className="w-44 min-h-[112px] border border-dashed border-slate-300 rounded-xs bg-white flex items-center justify-center p-2 shrink-0 overflow-hidden">
+                {pendingPreviewUrl || brandingLogoUrl ? (
+                  <img
+                    src={pendingPreviewUrl || brandingLogoUrl || ''}
+                    alt={currentOrg?.name || 'Company Logo'}
+                    style={{ maxHeight: `${logoSize}px` }}
+                    className="w-auto max-w-full object-contain transition-all"
+                  />
+                ) : (
+                  <div className="text-center px-2">
+                    <div className="text-[11px] font-bold text-slate-700 uppercase leading-tight line-clamp-2">
+                      {currentOrg?.name || 'No Logo'}
+                    </div>
+                    <div className="text-[10px] font-mono text-slate-400 mt-0.5">
+                      Fallback header
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex-1 space-y-2.5">
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
+                  onChange={handleSelectLogoFile}
+                  className="hidden"
+                />
+
+                <div className="flex flex-wrap items-center gap-2">
                   <button
-                    onClick={() => dispatch(fetchMemberships())}
-                    className="font-semibold underline"
+                    type="button"
+                    disabled={brandingUploading}
+                    onClick={() => logoInputRef.current?.click()}
+                    className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 disabled:opacity-50 text-slate-800 rounded-xs font-medium inline-flex items-center gap-1.5"
                   >
-                    Retry
+                    <Upload size={13} />
+                    <span>
+                      {pendingLogoFile || brandingLogoUrl ? 'Change Logo' : 'Upload Company Logo'}
+                    </span>
                   </button>
+
+                  {(pendingLogoFile || brandingLogoUrl) && (
+                    <button
+                      type="button"
+                      disabled={brandingUploading}
+                      onClick={() => void handleRemoveLogo()}
+                      className="px-3 py-1.5 bg-white border border-red-300 hover:bg-red-50 disabled:opacity-50 text-red-700 rounded-xs font-medium inline-flex items-center gap-1.5"
+                    >
+                      <Trash2 size={13} />
+                      <span>{pendingLogoFile ? 'Discard Preview' : 'Remove Logo'}</span>
+                    </button>
+                  )}
                 </div>
-              )}
-              <table className="w-full swiss-table">
-                <thead>
-                  <tr>
-                    <th>Member</th>
-                    <th>Role</th>
-                    <th>Status</th>
-                    <th>Joined</th>
-                    <th className="text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {memberships.length === 0 &&
-                    membershipsState.listStatus !== 'loading' && (
-                      <tr>
-                        <td colSpan={5} className="px-4 py-8 text-center text-xs font-mono text-slate-400">
-                          No members found. Invite a team member below.
-                        </td>
-                      </tr>
-                    )}
-                  {memberships.map((m) => (
-                    <tr key={m.id}>
-                      <td className="text-xs font-mono text-slate-600">{m.user_id}</td>
-                      <td>
-                        {m.role?.name === 'OWNER' ? (
-                          <span className="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-slate-900 text-white rounded-xs">
-                            OWNER
-                          </span>
-                        ) : (
-                          <select
-                            value={m.role?.name ?? ''}
-                            onChange={(e) => void handleRoleChange(m, e.target.value)}
-                            disabled={memberBusyId === m.id}
-                            className="px-2 py-1 text-[10px] font-mono border border-slate-300 rounded-xs bg-white disabled:opacity-50"
-                          >
-                            <option value={m.role?.name ?? ''}>{m.role?.name ?? 'Unknown'}</option>
-                            {roleOptions
-                              .filter((r) => r.name !== m.role?.name)
-                              .map((r) => (
-                                <option key={r.id} value={r.name}>
-                                  {r.name}
-                                </option>
-                              ))}
-                          </select>
-                        )}
-                      </td>
-                      <td>
-                        <span className="px-2 py-0.5 text-[10px] font-mono rounded-xs font-semibold bg-emerald-100 text-emerald-900">
-                          {m.status}
-                        </span>
-                      </td>
-                      <td className="text-xs font-mono text-slate-500">
-                        {m.joined_at ? new Date(m.joined_at).toLocaleDateString() : '—'}
-                      </td>
-                      <td className="text-right whitespace-nowrap">
-                        {m.role?.name !== 'OWNER' && (
-                          <>
-                            <button
-                              onClick={() => void handleTransferOwnership(m)}
-                              disabled={memberBusyId === m.id}
-                              className="text-[11px] font-semibold text-slate-900 hover:underline disabled:opacity-50 mr-3"
-                            >
-                              Make Owner
-                            </button>
-                            <button
-                              onClick={() => void handleRemoveMember(m)}
-                              disabled={memberBusyId === m.id}
-                              className="text-[11px] font-semibold text-red-600 hover:underline disabled:opacity-50"
-                            >
-                              Remove
-                            </button>
-                          </>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+
+                {pendingLogoFile && (
+                  <div className="text-[11px] font-mono text-amber-700">
+                    Selected: {pendingLogoFile.name} ({Math.round(pendingLogoFile.size / 1024)} KB) — click &quot;Save Branding Settings&quot; to apply.
+                  </div>
+                )}
+
+                {brandingUploading && uploadProgress > 0 && (
+                  <div className="w-full max-w-xs space-y-1">
+                    <div className="h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-slate-900 transition-all"
+                        style={{ width: `${uploadProgress}%` }}
+                      />
+                    </div>
+                    <div className="text-[10px] font-mono text-slate-500">
+                      Uploading... {uploadProgress}%
+                    </div>
+                  </div>
+                )}
+
+                <label className="inline-flex items-center gap-2 cursor-pointer text-slate-800 pt-1">
+                  <input
+                    type="checkbox"
+                    checked={showLogoOnDocuments}
+                    onChange={(e) => setShowLogoOnDocuments(e.target.checked)}
+                    className="rounded-xs border-slate-300"
+                  />
+                  <span>Show company logo on invoices &amp; business documents</span>
+                </label>
+
+                {(pendingPreviewUrl || brandingLogoUrl) && (
+                  <div className="pt-2 space-y-2 max-w-md">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-slate-700">
+                        Logo Size on Invoices &amp; Documents:{' '}
+                        <span className="font-mono font-semibold text-slate-950">{logoSize}px</span>
+                      </span>
+                      {logoSize !== 40 && (
+                        <button
+                          type="button"
+                          onClick={() => setLogoSize(40)}
+                          className="text-[11px] font-mono text-slate-500 hover:text-slate-900 underline"
+                        >
+                          Reset (40px)
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="range"
+                      min={24}
+                      max={100}
+                      step={2}
+                      value={logoSize}
+                      onChange={(e) => setLogoSize(Number(e.target.value))}
+                      aria-label="Logo size in pixels"
+                      className="w-full accent-slate-950 cursor-pointer"
+                    />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {[
+                        { label: 'Small', value: 32 },
+                        { label: 'Medium', value: 48 },
+                        { label: 'Large', value: 64 },
+                        { label: 'XL', value: 80 },
+                      ].map((preset) => (
+                        <button
+                          key={preset.value}
+                          type="button"
+                          onClick={() => setLogoSize(preset.value)}
+                          className={`px-2 py-0.5 text-[11px] font-mono rounded-xs border transition-colors ${
+                            logoSize === preset.value
+                              ? 'bg-slate-900 text-white border-slate-900 font-semibold'
+                              : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
+                          }`}
+                        >
+                          {preset.label} ({preset.value}px)
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-slate-200 flex items-center justify-end">
+              <button
+                type="button"
+                disabled={brandingUploading}
+                onClick={() => void handleSaveBranding()}
+                className="bg-slate-950 hover:bg-slate-800 disabled:opacity-50 text-white font-semibold px-4 py-2 rounded-xs transition-colors inline-flex items-center gap-2"
+              >
+                {brandingUploading ? (
+                  <>
+                    <Loader2 size={13} className="animate-spin" />
+                    <span>Saving Branding...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save size={13} />
+                    <span>Save Branding Settings</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+          </div>
+        )}
+
+        {/* Tab 2: Preferences > Modules */}
+        {activeTab === 'preferences' && (
+          <div className="pt-6 max-w-2xl space-y-5 text-xs">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Modules &amp; Workspace Preferences</h3>
+              <p className="text-slate-500 font-mono text-[11px]">
+                Enable or disable accounting modules for {currentOrg?.name}
+              </p>
+            </div>
+            {savedSuccess && (
+              <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xs flex items-center gap-2">
+                <CheckCircle2 size={16} className="text-emerald-700" />
+                <span>Module preferences saved successfully.</span>
+              </div>
+            )}
+            <div className="space-y-3">
+              {[
+                {
+                  label: 'Credit Notes (Sales > Credit Notes)',
+                  desc: 'Issue credit notes to reduce Accounts Receivable on sales returns, discounts, or overcharging.',
+                  checked: creditNotesEnabled,
+                  onChange: setCreditNotesEnabled,
+                },
+                {
+                  label: 'Debit Notes (Purchases > Debit Notes)',
+                  desc: 'Issue vendor debit notes for purchase returns, rate differences, and input GST adjustments.',
+                  checked: debitNotesEnabled,
+                  onChange: setDebitNotesEnabled,
+                },
+                {
+                  label: 'Brand Management',
+                  desc: 'Enable dedicated Brands tab and brand tagging on products.',
+                  checked: brandManagementEnabled,
+                  onChange: setBrandManagementEnabled,
+                },
+                {
+                  label: 'Allow Negative Stock',
+                  desc: 'Allow finalizing sales invoices even when current stock is zero or below quantity.',
+                  checked: allowNegativeStock,
+                  onChange: setAllowNegativeStock,
+                },
+              ].map((mod) => (
+                <label
+                  key={mod.label}
+                  className="flex items-start justify-between gap-4 p-4 border border-slate-200 rounded-xs bg-slate-50/70 cursor-pointer hover:bg-slate-50"
+                >
+                  <div>
+                    <div className="font-bold text-slate-900">{mod.label}</div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">{mod.desc}</div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={mod.checked}
+                    onChange={(e) => mod.onChange(e.target.checked)}
+                    className="mt-1 h-4 w-4 accent-slate-950"
+                  />
+                </label>
+              ))}
+            </div>
+            <div className="pt-2">
+              <button
+                type="button"
+                disabled={isSubmittingProfile}
+                onClick={() => {
+                  if (!currentOrg) return;
+                  updateOrganization(currentOrg.id, {
+                    creditNotesEnabled,
+                    debitNotesEnabled,
+                    brandManagementEnabled,
+                    allowNegativeStock,
+                  });
+                  setSavedSuccess(true);
+                  setTimeout(() => setSavedSuccess(false), 2500);
+                }}
+                className="px-4 py-2 bg-slate-950 hover:bg-slate-800 text-white rounded-xs font-semibold inline-flex items-center gap-1.5"
+              >
+                <Save size={14} />
+                <span>Save Module Preferences</span>
+              </button>
             </div>
           </div>
         )}
@@ -719,71 +969,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ navigate }) => {
           </div>
         )}
       </div>
-
-      {/* Invite Modal */}
-      {isInviteModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-300 rounded-xs shadow-2xl w-full max-w-md p-6 space-y-4 text-xs">
-            <h3 className="text-sm font-bold text-slate-950">
-              Invite Team Member to Organization
-            </h3>
-
-            <form onSubmit={handleInvite} className="space-y-3">
-              {inviteError && (
-                <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xs">
-                  {inviteError}
-                </div>
-              )}
-
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Email Address</label>
-                <input
-                  type="email"
-                  required
-                  placeholder="venkat@ca-audit.in"
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900"
-                />
-              </div>
-
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">Role & Permissions</label>
-                <select
-                  value={inviteRole}
-                  onChange={(e) => setInviteRole(e.target.value as UserRole)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xs focus:outline-none focus:border-slate-900 bg-white font-mono"
-                >
-                  <option value="Accountant">Accountant (Vouchers, Ledger & GST filing)</option>
-                  <option value="Admin">Admin (Full settings, users & accounts)</option>
-                  <option value="Viewer">Viewer (Read-only reports access)</option>
-                </select>
-                <p className="mt-1 text-[10px] text-slate-400 font-mono">
-                  Sends a real invitation via POST /memberships/invitations. The member appears
-                  here after they accept.
-                </p>
-              </div>
-
-              <div className="pt-3 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsInviteModalOpen(false)}
-                  className="px-4 py-2 border border-slate-300 rounded-xs text-slate-700"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={memberBusyId === 'invite'}
-                  className="px-4 py-2 bg-slate-950 text-white rounded-xs font-semibold hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {memberBusyId === 'invite' ? 'Sending…' : 'Send Invitation'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

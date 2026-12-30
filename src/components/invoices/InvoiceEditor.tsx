@@ -476,6 +476,7 @@ const ProductSearchSelect: React.FC<ProductSearchSelectProps> = React.memo(
                         p.productSeries,
                         p.batteryCapacity,
                         p.warrantySummary ? `Warr: ${p.warrantySummary}` : '',
+                        `HSN: ${p.hsn || '40111010'}`,
                         code ? `Code: ${code}` : '',
                       ]
                     : [
@@ -484,6 +485,7 @@ const ProductSearchSelect: React.FC<ProductSearchSelectProps> = React.memo(
                         p.fitmentPosition,
                         p.liSi,
                         p.tyreType,
+                        `HSN: ${p.hsn || '40111010'}`,
                         code ? `Code: ${code}` : '',
                       ];
                   return (
@@ -541,10 +543,8 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
   );
 
   useEffect(() => {
-    if (activeOrganizationId) {
-      void dispatch(fetchProducts());
-    }
-  }, [activeOrganizationId, dispatch]);
+    // ProductSearchCombobox fetches via productsApi.search(); no bulk preload needed here.
+  }, [activeOrganizationId]);
 
   const updateMeta = (field: keyof typeof formData.metadata, val: any) => {
     onChange({
@@ -564,9 +564,16 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
     'Advance Payment',
   ];
 
+  const formatLocalYmd = (dt: Date): string =>
+    [
+      dt.getFullYear(),
+      String(dt.getMonth() + 1).padStart(2, '0'),
+      String(dt.getDate()).padStart(2, '0'),
+    ].join('-');
+
   const computeDueDate = (baseDate: string, terms: string, fallback: string): string => {
     if (!baseDate) return fallback;
-    const daysMatch = terms.match(/^Net\s+(\d+)\s+Days$/i);
+    const daysMatch = terms.match(/^Net\s+(\d+)\s+Days?$/i);
     const days =
       terms === 'Due on Receipt' || terms === 'Advance Payment'
         ? 0
@@ -577,7 +584,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
       const dt = new Date(`${baseDate}T00:00:00`);
       if (!Number.isNaN(dt.getTime())) {
         dt.setDate(dt.getDate() + days);
-        return dt.toISOString().split('T')[0];
+        return formatLocalYmd(dt);
       }
     }
     return fallback;
@@ -596,6 +603,30 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
         ...formData.metadata,
         paymentTerms: terms,
         dueDate: nextDueDate,
+      },
+    });
+  };
+
+  const handleDueDateChange = (newDueDate: string) => {
+    let nextTerms = formData.metadata.paymentTerms;
+    if (formData.metadata.invoiceDate && newDueDate) {
+      const start = new Date(`${formData.metadata.invoiceDate}T00:00:00`);
+      const end = new Date(`${newDueDate}T00:00:00`);
+      if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime())) {
+        const diffDays = Math.round((end.getTime() - start.getTime()) / 86400000);
+        if (diffDays === 0) {
+          nextTerms = 'Due on Receipt';
+        } else if (diffDays > 0) {
+          nextTerms = `Net ${diffDays} Days`;
+        }
+      }
+    }
+    onChange({
+      ...formData,
+      metadata: {
+        ...formData.metadata,
+        dueDate: newDueDate,
+        paymentTerms: nextTerms,
       },
     });
   };
@@ -671,7 +702,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
       const dt = new Date(`${formData.metadata.invoiceDate}T00:00:00`);
       if (!Number.isNaN(dt.getTime())) {
         dt.setDate(dt.getDate() + termsDays);
-        nextDueDate = dt.toISOString().split('T')[0];
+        nextDueDate = formatLocalYmd(dt);
       }
     }
 
@@ -803,7 +834,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
                 : Number(product.salePrice ?? product.rcp ?? product.retailerPrice ?? product.rate ?? 0);
 
     const gstRate = Number(product.gstRate || product.taxRate?.rate || 0);
-    const resolvedHsn = product.hsn || product.taxRate?.hsnCode || '';
+    const resolvedHsn = product.hsn || product.taxRate?.hsnCode || '40111010';
     const includesGst = Boolean(product.priceIncludesGst);
     const exclusiveRate =
       includesGst && gstRate > 0
@@ -812,25 +843,6 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
 
     const code = product.manufacturerProductCode || product.materialCode || product.sku || '';
     const isBattery = product.productCategory === 'Batteries' || Boolean(product.batteryCapacity);
-    const specParts = isBattery
-      ? [
-          product.brandName || product.brand?.name,
-          product.productSeries,
-          code,
-          product.batteryCapacity ? `(${product.batteryCapacity})` : '',
-          product.warrantySummary ? `Warranty: ${product.warrantySummary}` : '',
-        ].filter(Boolean)
-      : [
-          product.brandName || product.brand?.name,
-          product.tyreSize,
-          product.pattern,
-          product.fitmentPosition,
-          product.liSi && !product.tyreSize?.includes(product.liSi) ? product.liSi : '',
-          product.tyreType ? `(${product.tyreType})` : '',
-          code ? `[${code}]` : '',
-        ].filter(Boolean);
-    const autoDescription = specParts.length >= 2 ? specParts.join(' ') : product.name;
-
     const targetRowId = updatedItems[index].id;
     const item = recomputeLine({
       ...updatedItems[index],
@@ -844,7 +856,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
       priceSource: policy,
       priceIncludesGst: includesGst,
       inclusiveBasePrice: includesGst ? rawPrice : undefined,
-      description: autoDescription,
+      description: product.name,
       hsn: resolvedHsn,
       unit: product.unit || 'Pieces',
       rate: exclusiveRate,
@@ -871,7 +883,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
           const nextProductId = activated?.id || it.productId;
           const nextGst = Number(info?.applicableGstRate ?? activated?.gstRate ?? it.gstRate ?? 0);
           const nextHsn =
-            info?.hsn || info?.taxConfig?.hsnCode || activated?.hsn || it.hsn || '';
+            info?.hsn || info?.taxConfig?.hsnCode || activated?.hsn || it.hsn || '40111010';
           const nextRate = Number(info?.exclusiveRate ?? it.rate ?? 0);
           return recomputeLine({
             ...it,
@@ -892,7 +904,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
     const newItem: InvoiceItemForm = {
       id: Date.now().toString(),
       description: '',
-      hsn: '',
+      hsn: '40111010',
       quantity: 1,
       unit: 'Pieces',
       rate: 0,
@@ -935,7 +947,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 text-xs">
-          <div className="md:col-span-6">
+          <div className="md:col-span-5">
             <label className="block font-semibold text-neutral-700 mb-1">
               Customer (Billed To) <span className="text-red-500">*</span>
             </label>
@@ -948,14 +960,27 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
             />
           </div>
 
-          <div className="md:col-span-2">
+          <div className="md:col-span-3">
             <label className="block font-semibold text-neutral-700 mb-1">Invoice #</label>
-            <input
-              type="text"
-              value={formData.metadata.invoiceNumber}
-              onChange={(e) => updateMeta('invoiceNumber', e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-xs font-mono focus:outline-none focus:border-neutral-900"
-            />
+            <div className="relative">
+              <input
+                type="text"
+                value={formData.metadata.invoiceNumber}
+                onChange={(e) => updateMeta('invoiceNumber', e.target.value)}
+                placeholder="Auto (or enter #)"
+                className="w-full px-3 py-2 pr-7 border border-neutral-300 rounded-xs font-mono focus:outline-none focus:border-neutral-900"
+              />
+              {formData.metadata.invoiceNumber && (
+                <button
+                  type="button"
+                  onClick={() => updateMeta('invoiceNumber', '')}
+                  title="Clear invoice number"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700"
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="md:col-span-2">
@@ -973,7 +998,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
             <input
               type="date"
               value={formData.metadata.dueDate}
-              onChange={(e) => updateMeta('dueDate', e.target.value)}
+              onChange={(e) => handleDueDateChange(e.target.value)}
               className="w-full px-3 py-2 border border-neutral-300 rounded-xs font-mono focus:outline-none focus:border-neutral-900"
             />
           </div>
@@ -1337,9 +1362,74 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
           </div>
           {calculations.itemDiscounts > 0 && (
             <div className="flex justify-between text-neutral-600">
-              <span>Total Discount</span>
+              <span>Item Discounts</span>
               <span className="font-mono text-emerald-700">
                 -{formatINR(calculations.itemDiscounts)}
+              </span>
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-2 text-neutral-600 pt-1">
+            <span className="shrink-0">Bill Discount (Optional)</span>
+            <div className="flex items-center gap-1.5">
+              <div className="inline-flex border border-neutral-300 rounded-xs overflow-hidden font-mono text-[10px]">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChange({
+                      ...formData,
+                      additionalDiscountType: 'AMOUNT',
+                    })
+                  }
+                  className={`px-2 py-1 transition-colors ${
+                    (formData.additionalDiscountType ?? 'AMOUNT') === 'AMOUNT'
+                      ? 'bg-neutral-900 text-white font-semibold'
+                      : 'bg-white text-neutral-600 hover:bg-neutral-100'
+                  }`}
+                >
+                  ₹
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChange({
+                      ...formData,
+                      additionalDiscountType: 'PERCENT',
+                    })
+                  }
+                  className={`px-2 py-1 transition-colors ${
+                    formData.additionalDiscountType === 'PERCENT'
+                      ? 'bg-neutral-900 text-white font-semibold'
+                      : 'bg-white text-neutral-600 hover:bg-neutral-100'
+                  }`}
+                >
+                  %
+                </button>
+              </div>
+              <input
+                type="number"
+                min="0"
+                max={formData.additionalDiscountType === 'PERCENT' ? 100 : undefined}
+                step="any"
+                placeholder="0"
+                value={formData.additionalDiscount === 0 ? '' : formData.additionalDiscount}
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => {
+                  const val = Math.max(0, Number(e.target.value) || 0);
+                  onChange({
+                    ...formData,
+                    additionalDiscount:
+                      formData.additionalDiscountType === 'PERCENT' ? Math.min(100, val) : val,
+                  });
+                }}
+                className="w-24 px-2 py-1 border border-neutral-300 rounded-xs font-mono text-right text-neutral-900 focus:outline-none focus:border-neutral-900"
+              />
+            </div>
+          </div>
+          {calculations.additionalDiscount > 0 && (
+            <div className="flex justify-between text-neutral-600">
+              <span>Bill Discount Applied</span>
+              <span className="font-mono text-emerald-700">
+                -{formatINR(calculations.additionalDiscount)}
               </span>
             </div>
           )}

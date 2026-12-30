@@ -18,20 +18,20 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, calculations }) 
         {/* Modern Charcoal Header Bar */}
         <div className="bg-neutral-950 text-white p-6 rounded-xs mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <img
-              src="/logo.png"
-              alt="Logo"
-              className="w-10 h-10 object-contain rounded-xs bg-white p-0.5 shadow-xs shrink-0"
-            />
+            {business.showLogoOnDocuments !== false && business.logoUrl && (
+              <img
+                src={business.logoUrl}
+                alt={business.name || 'Company Logo'}
+                style={{ maxHeight: `${business.logoSize ?? 40}px` }}
+                className="w-auto object-contain rounded-xs bg-white p-0.5 shadow-xs shrink-0"
+              />
+            )}
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="font-bold text-lg tracking-tight uppercase">
                   {business.name || 'ACME INDUSTRIES PVT LTD'}
                 </h1>
               </div>
-              <p className="text-neutral-400 text-xs font-mono">
-                GSTIN: <span className="text-neutral-200">{business.gstin}</span> â€¢ PAN: {business.pan}
-              </p>
             </div>
           </div>
 
@@ -74,12 +74,15 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, calculations }) 
               <span>Billed From</span>
               <span className="text-neutral-500">{business.city}</span>
             </div>
-            <div className="font-bold text-neutral-950 text-sm mb-1">{business.name}</div>
+            <div className="font-bold text-neutral-950 text-sm mb-1 uppercase">{business.name}</div>
             <div className="text-neutral-600 text-[11px] space-y-0.5">
               <p>{business.address}</p>
               <p>{business.city}, {business.state} - {business.pincode}</p>
-              <p className="font-mono text-[10.5px] pt-1">
-                Email: {business.email} â€¢ Ph: {business.phone}
+              <p className="font-mono text-[10.5px] pt-1 font-semibold text-neutral-900">
+                GSTIN: {business.gstin || '—'}{business.pan ? ` • PAN: ${business.pan}` : ''}
+              </p>
+              <p className="font-mono text-[10.5px]">
+                Email: {business.email} • Ph: {business.phone}
               </p>
             </div>
           </div>
@@ -92,12 +95,12 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, calculations }) 
                 Place of Supply: {customer.placeOfSupply || customer.state}
               </span>
             </div>
-            <div className="font-bold text-neutral-950 text-sm mb-1">{customer.name}</div>
+            <div className="font-bold text-neutral-950 text-sm mb-1 uppercase">{customer.name}</div>
             <div className="text-neutral-600 text-[11px] space-y-0.5">
               <p>{customer.billingAddress}</p>
               <p>{customer.city}, {customer.state} {customer.pincode ? `- ${customer.pincode}` : ''}</p>
               <p className="font-mono text-[10.5px] pt-1 font-semibold text-neutral-900">
-                GSTIN: {customer.gstin || 'UNREGISTERED'} {customer.pan ? `â€¢ PAN: ${customer.pan}` : ''}
+                GSTIN: {customer.gstin || 'UNREGISTERED'} {customer.pan ? `• PAN: ${customer.pan}` : ''}
               </p>
             </div>
           </div>
@@ -210,7 +213,7 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, calculations }) 
               )}
               {calculations.additionalDiscount > 0 && (
                 <div className="flex justify-between text-emerald-700">
-                  <span>Special Discount</span>
+                  <span>Bill Discount</span>
                   <span>- {formatINR(calculations.additionalDiscount)}</span>
                 </div>
               )}

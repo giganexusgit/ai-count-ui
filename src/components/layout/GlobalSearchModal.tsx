@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Search, X, Receipt, CreditCard, Users, Briefcase, FileText, ArrowRight } from 'lucide-react';
+import { Search, X, Receipt, CreditCard, Users, Briefcase, FileText, Package, ShoppingBag, ArrowRightLeft } from 'lucide-react';
 import { useAccounting } from '../../context/AccountingContext';
+import { useAppSelector } from '../../app/hooks';
 import { formatINR } from '../../utils/formatters';
 
 interface GlobalSearchModalProps {
@@ -15,6 +16,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   navigate,
 }) => {
   const { invoices, transactions, customers, vendors, expenses } = useAccounting();
+  const products = useAppSelector((s) => s.products.items);
+  const purchaseBills = useAppSelector((s) => s.purchases.items);
   const [query, setQuery] = useState('');
 
   useEffect(() => {
@@ -45,6 +48,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   const safeCustomers = Array.isArray(customers) ? customers : [];
   const safeVendors = Array.isArray(vendors) ? vendors : [];
   const safeExpenses = Array.isArray(expenses) ? expenses : [];
+  const safeProducts = Array.isArray(products) ? products : [];
+  const safeBills = Array.isArray(purchaseBills) ? purchaseBills : [];
 
   const matchedInvoices = q
     ? safeInvoices.filter(
@@ -106,8 +111,35 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       )
     : [];
 
+  const matchedProducts = q
+    ? safeProducts.filter(
+        (p) =>
+          p &&
+          (safeIncludes(p.name, q) ||
+            safeIncludes(p.sku, q) ||
+            safeIncludes(p.hsn, q) ||
+            safeIncludes(p.brandName, q) ||
+            safeIncludes(p.tyreSize, q) ||
+            safeIncludes(p.pattern, q) ||
+            safeIncludes(p.manufacturerProductCode, q))
+      ).slice(0, 15)
+    : [];
+
+  const matchedBills = q
+    ? safeBills.filter(
+        (b) =>
+          b &&
+          (safeIncludes(b.billNumber, q) ||
+            safeIncludes(b.vendorInvoiceNumber, q) ||
+            safeIncludes(b.vendor?.name, q) ||
+            safeIncludes(b.vendor?.gstin, q))
+      ).slice(0, 15)
+    : [];
+
   const hasResults =
     matchedInvoices.length > 0 ||
+    matchedBills.length > 0 ||
+    matchedProducts.length > 0 ||
     matchedTransactions.length > 0 ||
     matchedCustomers.length > 0 ||
     matchedVendors.length > 0 ||
@@ -328,6 +360,107 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                         </div>
                         <div className="text-right font-mono font-semibold text-slate-900">
                           {formatINR(exp.amount)}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Purchase Bills */}
+              {matchedBills.length > 0 && (
+                <div>
+                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2 mb-1">
+                    Purchase Bills ({matchedBills.length})
+                  </div>
+                  <div className="space-y-1">
+                    {matchedBills.map((b) => (
+                      <button
+                        key={b.id}
+                        onClick={() => handleSelect('/purchases')}
+                        className="w-full text-left p-2 hover:bg-slate-50 border border-transparent hover:border-slate-200 rounded-xs flex items-center justify-between transition-colors"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <ShoppingBag size={14} className="text-slate-500 shrink-0" />
+                          <div>
+                            <span className="font-mono font-semibold text-slate-900">
+                              {b.billNumber}
+                            </span>{' '}
+                            <span className="text-slate-600">• {b.vendor?.name || 'Vendor'}</span>
+                            <div className="text-[10px] text-slate-400 font-mono">
+                              {b.vendor?.gstin ? `GSTIN: ${b.vendor.gstin} • ` : ''}Date: {b.billDate}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-right font-mono font-semibold text-slate-900">
+                          {formatINR(Number(b.grandTotal || 0))}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Products */}
+              {matchedProducts.length > 0 && (
+                <div>
+                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2 mb-1">
+                    Products ({matchedProducts.length})
+                  </div>
+                  <div className="space-y-1">
+                    {matchedProducts.map((p) => (
+                      <button
+                        key={p.id}
+                        onClick={() => handleSelect('/catalog')}
+                        className="w-full text-left p-2 hover:bg-slate-50 border border-transparent hover:border-slate-200 rounded-xs flex items-center justify-between transition-colors"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <Package size={14} className="text-slate-500 shrink-0" />
+                          <div>
+                            <span className="font-medium text-slate-900">{p.name}</span>
+                            <div className="text-[10px] text-slate-500 font-mono">
+                              SKU: {p.sku || '—'} • HSN: {p.hsn || '—'}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-right font-mono">
+                          <div className="font-semibold text-slate-900">
+                            {formatINR(Number(p.salePrice ?? p.rate ?? 0))}
+                          </div>
+                          <div className="text-[10px] text-slate-500">
+                            Stock: {Number(p.currentStock ?? 0)}
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Transactions */}
+              {matchedTransactions.length > 0 && (
+                <div>
+                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2 mb-1">
+                    Transactions ({matchedTransactions.length})
+                  </div>
+                  <div className="space-y-1">
+                    {matchedTransactions.slice(0, 15).map((tx) => (
+                      <button
+                        key={tx.id}
+                        onClick={() => handleSelect('/transactions')}
+                        className="w-full text-left p-2 hover:bg-slate-50 border border-transparent hover:border-slate-200 rounded-xs flex items-center justify-between transition-colors"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <ArrowRightLeft size={14} className="text-slate-500 shrink-0" />
+                          <div>
+                            <span className="font-medium text-slate-900">{tx.description}</span>
+                            <div className="text-[10px] text-slate-500 font-mono">
+                              {tx.partyName} • {tx.referenceNo || tx.date}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-right font-mono font-semibold text-slate-900">
+                          {formatINR(tx.amount)}
                         </div>
                       </button>
                     ))}

@@ -4,7 +4,7 @@ import {
   Bell,
   ChevronDown,
   Building,
-  Plus,
+  // Plus,
   Check,
   LogOut,
   User as UserIcon,
@@ -117,10 +117,23 @@ export const TopNav: React.FC<TopNavProps> = ({
         return { title: 'AI Review Queue & Anomalies', category: 'Quality Control' };
       case '/insights':
         return { title: 'Financial Intelligence & Insights', category: 'Analytics' };
+      case '/sales/invoices':
+        return { title: 'Sales & Invoicing', category: 'Receivables' };
+      case '/sales/credit-notes':
+        return { title: 'Sales Credit Notes', category: 'Sales' };
+      case '/sales/chat-invoice':
+        return { title: 'Chat Invoice (AI)', category: 'Sales' };
+      case '/purchases/bills':
+        return { title: 'Purchases & Vendor Bills', category: 'Payables' };
+      case '/purchases/create-bill':
+        return { title: 'Record Purchase Bill', category: 'Purchases' };
+      case '/purchases/debit-notes':
+        return { title: 'Purchases Debit Notes', category: 'Purchases' };
       case '/settings/business':
         return { title: 'Business Profile & Tax Settings', category: 'System' };
-      case '/settings/users':
-        return { title: 'User Management & Roles', category: 'System' };
+      case '/settings/preferences':
+      case '/settings/modules':
+        return { title: 'Preferences & Modules', category: 'System' };
       // case '/audit-log':
       //   return { title: 'Audit Trail & Event Log', category: 'Governance' };
       default:
@@ -160,7 +173,7 @@ export const TopNav: React.FC<TopNavProps> = ({
           {orgDropdownOpen && (
             <div className="absolute left-0 mt-1.5 w-72 max-w-[calc(100vw-1.5rem)] bg-white border border-neutral-200 shadow-xl py-1.5 z-50 text-xs animate-in fade-in zoom-in-95 duration-100">
               <div className="px-3 py-1.5 border-b border-neutral-100 text-[10px] font-bold uppercase tracking-widest text-neutral-400">
-                Organizations & Tenants
+                Business Overview
               </div>
 
               <div className="max-h-60 overflow-y-auto py-1">
@@ -208,6 +221,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                 })}
               </div>
 
+              {/* Temporarily disabled while in single-client mode (Wahid Tyres); re-enable for multi-tenant SaaS
               <div className="border-t border-neutral-100 pt-1 px-1">
                 <button
                   onClick={() => {
@@ -221,6 +235,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                   <span>Add New Business Tenant</span>
                 </button>
               </div>
+              */}
             </div>
           )}
         </div>
@@ -302,16 +317,6 @@ export const TopNav: React.FC<TopNavProps> = ({
                 >
                   <Settings size={13} className="text-neutral-500" />
                   <span>Business Settings</span>
-                </button>
-                <button
-                  onClick={() => {
-                    setProfileDropdownOpen(false);
-                    navigate('/settings/users');
-                  }}
-                  className="w-full text-left px-3 py-1.5 text-neutral-700 hover:bg-neutral-50 flex items-center gap-2"
-                >
-                  <UserIcon size={13} className="text-neutral-500" />
-                  <span>User & Access Control</span>
                 </button>
               </div>
 

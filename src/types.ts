@@ -39,6 +39,8 @@ export interface Organization {
   gstRegistrationDate?: string;
   brandManagementEnabled?: boolean;
   allowNegativeStock?: boolean;
+  creditNotesEnabled?: boolean;
+  debitNotesEnabled?: boolean;
   email: string;
   phone: string;
   bankName?: string;
@@ -46,12 +48,23 @@ export interface Organization {
   ifscCode?: string;
   branch?: string;
   upiId?: string;
+  logoUrl?: string;
+  showLogoOnDocuments?: boolean;
+  logoSize?: number;
   createdAt: string;
   userRole: Role;
 }
 
 export interface InvoiceItem {
   id: string;
+  productId?: string;
+  productName?: string;
+  productCodeSnapshot?: string;
+  materialCodeSnapshot?: string;
+  tyreSizeSnapshot?: string;
+  patternSnapshot?: string;
+  brandSnapshot?: string;
+  priceSource?: string;
   description: string;
   hsn: string;
   quantity: number;
@@ -79,6 +92,7 @@ export interface Invoice {
   items: InvoiceItem[];
   subtotal: number;
   discount: number;
+  additionalDiscount?: number;
   taxableAmount: number;
   cgst: number;
   sgst: number;

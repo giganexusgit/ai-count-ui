@@ -268,11 +268,12 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   // and the app shows onboarding/create-organization, never a fake tenant.
   const orgState = useAppSelector((state) => state.organizations);
   const organizations = orgState.items.map(toUiOrganization);
-  const currentOrg = orgState.items.find((o) => o.id === orgState.activeOrganizationId)
-    ? toUiOrganization(
-        orgState.items.find((o) => o.id === orgState.activeOrganizationId)!,
-      )
-    : null;
+  const matchedItem = orgState.items.find((o) => o.id === orgState.activeOrganizationId);
+  const currentOrgSource =
+    orgState.currentOrganization && orgState.currentOrganization.id === orgState.activeOrganizationId
+      ? { ...(matchedItem || {}), ...orgState.currentOrganization }
+      : matchedItem;
+  const currentOrg = currentOrgSource ? toUiOrganization(currentOrgSource) : null;
 
   // Customer and vendor masters come from the backend via the customers/
   // vendors Redux slices (GET /customers, GET /vendors). The backend's
@@ -319,8 +320,8 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   }, [activeOrganizationId, dispatch]);
 
   const invoices = useMemo<Invoice[]>(
-    () => invoicesState.items.map(toUiInvoice),
-    [invoicesState.items],
+    () => invoicesState.items.map((inv) => toUiInvoice(inv, currentOrg ?? undefined)),
+    [invoicesState.items, currentOrg],
   );
 
   // Expenses come from the backend via the expenses Redux slice
@@ -482,7 +483,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     return toUiOrganization(result);
   };
 
-  const updateOrganization = (orgIdOrData: string | Partial<Organization>, data?: Partial<Organization>) => {
+  const updateOrganization = async (orgIdOrData: string | Partial<Organization>, data?: Partial<Organization>) => {
     const payload = typeof orgIdOrData === 'string' ? (data || {}) : orgIdOrData;
 
     const requestPayload: UpdateOrganizationRequest = {
@@ -509,21 +510,24 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       ...(typeof payload.allowNegativeStock === 'boolean'
         ? { allow_negative_stock: payload.allowNegativeStock }
         : {}),
+      ...(typeof payload.creditNotesEnabled === 'boolean'
+        ? { credit_notes_enabled: payload.creditNotesEnabled }
+        : {}),
+      ...(typeof payload.debitNotesEnabled === 'boolean'
+        ? { debit_notes_enabled: payload.debitNotesEnabled }
+        : {}),
       ...(typeof payload.bankName === 'string' ? { bank_name: payload.bankName.trim() } : {}),
       ...(typeof payload.accountNumber === 'string' ? { account_number: payload.accountNumber.trim() } : {}),
       ...(typeof payload.ifscCode === 'string' ? { ifsc_code: payload.ifscCode.trim() } : {}),
       ...(typeof payload.branch === 'string' ? { branch: payload.branch.trim() } : {}),
       ...(typeof payload.upiId === 'string' ? { upi_id: payload.upiId.trim() } : {}),
-      ...(typeof payload.email === 'string' && payload.email.trim() ? { email: payload.email.trim() } : {}),
-      ...(typeof payload.phone === 'string' && payload.phone.trim() ? { phone: payload.phone.trim() } : {}),
+      ...(typeof payload.email === 'string' ? { email: payload.email.trim() } : {}),
+      ...(typeof payload.phone === 'string' ? { phone: payload.phone.trim() } : {}),
     };
 
     if (Object.keys(requestPayload).length > 0) {
-      void dispatch(updateCurrentOrganizationThunk(requestPayload))
-        .then(() =>
-          addAuditEntry('Updated Business Profile', 'Settings', 'Updated profile settings for organization'),
-        )
-        .catch(() => undefined);
+      await dispatch(updateCurrentOrganizationThunk(requestPayload)).unwrap();
+      addAuditEntry('Updated Business Profile', 'Settings', 'Updated profile settings for organization');
     }
   };
 

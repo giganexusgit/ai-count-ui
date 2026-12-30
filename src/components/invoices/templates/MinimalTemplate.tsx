@@ -16,13 +16,23 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, calculations })
       <div>
         {/* Minimal Swiss Top Navigation Header */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-baseline border-b border-neutral-900 pb-4 mb-8">
-          <div>
-            <span className="text-[10px] font-mono tracking-widest uppercase text-neutral-400 block mb-1">
-              INVOICE / TAX MEMORANDUM
-            </span>
-            <h1 className="text-2xl font-bold tracking-tight text-neutral-950 uppercase font-sans">
-              {business.name || 'ACME INDUSTRIES PVT LTD'}
-            </h1>
+          <div className="flex items-center gap-3">
+            {business.showLogoOnDocuments !== false && business.logoUrl && (
+              <img
+                src={business.logoUrl}
+                alt={business.name || 'Company Logo'}
+                style={{ maxHeight: `${business.logoSize ?? 44}px` }}
+                className="w-auto object-contain shrink-0"
+              />
+            )}
+            <div>
+              <span className="text-[10px] font-mono tracking-widest uppercase text-neutral-400 block mb-1">
+                INVOICE / TAX MEMORANDUM
+              </span>
+              <h1 className="text-2xl font-bold tracking-tight text-neutral-950 uppercase font-sans">
+                {business.name || 'ACME INDUSTRIES PVT LTD'}
+              </h1>
+            </div>
           </div>
           <div className="text-left sm:text-right mt-2 sm:mt-0 font-mono">
             <div className="text-lg font-bold text-neutral-950">#{metadata.invoiceNumber}</div>
@@ -37,11 +47,14 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, calculations })
             <div className="text-[9px] font-mono uppercase tracking-widest text-neutral-400 mb-2">
               From / Origin
             </div>
-            <div className="font-semibold text-neutral-900 mb-0.5">{business.name}</div>
+            <div className="font-semibold text-neutral-900 mb-0.5 uppercase">{business.name}</div>
             <div className="text-neutral-600 text-[11px] leading-snug space-y-0.5">
-              <p>{business.address}</p>
+              <p className="break-words">{business.address}</p>
               <p>{business.city}, {business.state} {business.pincode}</p>
-              <p className="font-mono text-[10px] pt-1 text-neutral-500">
+              <p className="font-mono text-[10px] pt-1 font-semibold text-neutral-900">
+                GSTIN: {business.gstin || '—'}
+              </p>
+              <p className="font-mono text-[10px] text-neutral-500">
                 PAN: {business.pan}
               </p>
             </div>
@@ -52,9 +65,9 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, calculations })
             <div className="text-[9px] font-mono uppercase tracking-widest text-neutral-400 mb-2">
               To / Recipient
             </div>
-            <div className="font-semibold text-neutral-900 mb-0.5">{customer.name}</div>
+            <div className="font-semibold text-neutral-900 mb-0.5 uppercase">{customer.name}</div>
             <div className="text-neutral-600 text-[11px] leading-snug space-y-0.5">
-              <p>{customer.billingAddress}</p>
+              <p className="break-words">{customer.billingAddress}</p>
               <p>{customer.city}, {customer.state} {customer.pincode}</p>
               <p className="font-mono text-[10px] pt-1 font-semibold text-neutral-900">
                 GSTIN: {customer.gstin || 'UNREGISTERED'}
@@ -158,6 +171,12 @@ export const MinimalTemplate: React.FC<TemplateProps> = ({ data, calculations })
               <span>Taxable Value</span>
               <span>{formatINR(calculations.taxableAmount)}</span>
             </div>
+            {calculations.additionalDiscount > 0 && (
+              <div className="flex justify-between text-emerald-700 text-[11px]">
+                <span>Bill Discount</span>
+                <span>- {formatINR(calculations.additionalDiscount)}</span>
+              </div>
+            )}
             {!isInterstate ? (
               <>
                 <div className="flex justify-between text-neutral-500 text-[11px]">

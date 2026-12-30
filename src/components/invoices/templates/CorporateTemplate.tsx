@@ -18,11 +18,14 @@ export const CorporateTemplate: React.FC<TemplateProps> = ({ data, calculations 
         {/* Executive Header Banner */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-6 border-b-2 border-neutral-900 gap-4 mb-6">
           <div className="flex items-center gap-3">
-            <img
-              src="/logo.png"
-              alt="Logo"
-              className="w-12 h-12 object-contain rounded-xs shadow-xs shrink-0"
-            />
+            {business.showLogoOnDocuments !== false && business.logoUrl && (
+              <img
+                src={business.logoUrl}
+                alt={business.name || 'Company Logo'}
+                style={{ maxHeight: `${business.logoSize ?? 48}px` }}
+                className="w-auto object-contain rounded-xs shadow-xs shrink-0"
+              />
+            )}
             <div>
               <h1 className="text-xl font-bold text-neutral-950 uppercase tracking-tight">
                 {business.name || 'ACME INDUSTRIES PVT LTD'}
@@ -31,7 +34,7 @@ export const CorporateTemplate: React.FC<TemplateProps> = ({ data, calculations 
                 {business.tradeName || 'Enterprise Industrial Solutions & Heavy Engineering'}
               </div>
               <div className="text-[10px] text-neutral-500 font-mono mt-0.5">
-                GSTIN: <strong className="text-neutral-800">{business.gstin}</strong> â€¢ PAN: {business.pan}
+                GSTIN: <strong className="text-neutral-800">{business.gstin}</strong> • PAN: {business.pan}
               </div>
             </div>
           </div>
@@ -57,11 +60,11 @@ export const CorporateTemplate: React.FC<TemplateProps> = ({ data, calculations 
               Supplier & Registered Entity
             </div>
             <div className="text-neutral-700 space-y-1 text-xs">
-              <p className="font-bold text-neutral-900">{business.name}</p>
-              <p className="text-[11px]">{business.address}</p>
+              <p className="font-bold text-neutral-900 uppercase">{business.name}</p>
+              <p className="text-[11px] break-words">{business.address}</p>
               <p className="text-[11px]">{business.city}, {business.state} - {business.pincode}</p>
               <div className="pt-1 text-[10px] font-mono text-neutral-600">
-                Email: {business.email} â€¢ Tel: {business.phone}
+                Email: {business.email} • Tel: {business.phone}
               </div>
             </div>
           </div>
@@ -75,8 +78,8 @@ export const CorporateTemplate: React.FC<TemplateProps> = ({ data, calculations 
               </span>
             </div>
             <div className="text-neutral-700 space-y-1 text-xs">
-              <p className="font-bold text-neutral-950">{customer.name}</p>
-              <p className="text-[11px]">{customer.billingAddress}</p>
+              <p className="font-bold text-neutral-950 uppercase">{customer.name}</p>
+              <p className="text-[11px] break-words">{customer.billingAddress}</p>
               <p className="text-[11px]">{customer.city}, {customer.state} {customer.pincode ? `- ${customer.pincode}` : ''}</p>
               <div className="pt-1 text-[10.5px] font-mono font-semibold text-neutral-900 flex justify-between">
                 <span>GSTIN: {customer.gstin || 'UNREGISTERED'}</span>
@@ -174,6 +177,12 @@ export const CorporateTemplate: React.FC<TemplateProps> = ({ data, calculations 
               <span>Gross Taxable Subtotal:</span>
               <span>{formatINR(calculations.taxableAmount)}</span>
             </div>
+            {calculations.additionalDiscount > 0 && (
+              <div className="flex justify-between text-emerald-700">
+                <span>Bill Discount:</span>
+                <span>- {formatINR(calculations.additionalDiscount)}</span>
+              </div>
+            )}
             {!isInterstate ? (
               <>
                 <div className="flex justify-between text-neutral-600">

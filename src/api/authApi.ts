@@ -19,6 +19,18 @@ const getSessionSummary = (session: {
   expiresAt: session.expires_at ?? null,
 });
 
+let explicitLogout = false;
+
+export const markExplicitLogout = () => {
+  explicitLogout = true;
+};
+
+export const consumeExplicitLogout = (): boolean => {
+  const wasExplicit = explicitLogout;
+  explicitLogout = false;
+  return wasExplicit;
+};
+
 const requireSupabase = () => {
   if (!supabase) {
     throw {
@@ -150,12 +162,12 @@ export const authApi = {
   },
 
   async logout(): Promise<void> {
+    markExplicitLogout();
     try {
       const client = requireSupabase();
-      const { error } = await client.auth.signOut();
-      if (error) throw error;
-    } catch (error) {
-      throw getAuthError(error);
+      await client.auth.signOut();
+    } catch {
+      // Ensure manual sign-out always completes locally even if network signOut fails
     }
   },
 

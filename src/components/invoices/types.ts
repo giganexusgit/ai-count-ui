@@ -54,6 +54,9 @@ export interface InvoiceBusinessDetails {
   ifscCode: string;
   branch: string;
   upiId?: string;
+  logoUrl?: string;
+  showLogoOnDocuments?: boolean;
+  logoSize?: number;
 }
 
 export interface InvoiceCustomerDetails {
@@ -97,6 +100,7 @@ export interface InvoiceFormData {
   metadata: InvoiceMetadataDetails;
   items: InvoiceItemForm[];
   additionalDiscount: number;
+  additionalDiscountType?: 'AMOUNT' | 'PERCENT';
   shippingCharges: number;
   notes: string;
   termsAndConditions: string;

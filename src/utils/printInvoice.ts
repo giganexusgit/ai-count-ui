@@ -24,18 +24,35 @@ const collectDesktopPrintCss = (): string => {
   return chunks.join('\n');
 };
 
-export const printInvoiceDocument = (selector = '.printable-invoice-root'): void => {
+const sanitizePdfTitle = (title?: string): string => {
+  if (!title) return '';
+  return title.trim().replace(/[\\/:*?"<>|]+/g, '-');
+};
+
+const escapeHtml = (value: string): string =>
+  value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+export const printInvoiceDocument = (
+  selector = '.printable-invoice-root',
+  documentTitle?: string,
+): void => {
   const source = document.querySelector(selector);
   if (!source) {
     window.print();
     return;
   }
 
+  const safeTitle = sanitizePdfTitle(documentTitle);
+
   const iframe = document.createElement('iframe');
   iframe.style.position = 'fixed';
   iframe.style.right = '0';
   iframe.style.bottom = '0';
-  iframe.style.width = '900px';
+  iframe.style.width = '100%';
   iframe.style.height = '0';
   iframe.style.border = '0';
   iframe.style.visibility = 'hidden';
@@ -60,7 +77,7 @@ export const printInvoiceDocument = (selector = '.printable-invoice-root'): void
   clone.classList.remove('hidden');
   clone.style.transform = 'none';
   clone.style.margin = '0';
-  clone.style.width = '900px';
+  clone.style.width = '100%';
   clone.style.maxWidth = 'none';
   clone.style.boxShadow = 'none';
   clone.style.border = 'none';
@@ -70,18 +87,19 @@ export const printInvoiceDocument = (selector = '.printable-invoice-root'): void
 <html>
   <head>
     <meta charset="utf-8" />
+    ${safeTitle ? `<title>${escapeHtml(safeTitle)}</title>` : ''}
     <base href="${window.location.origin}/" />
     ${styleTags}
     <style>
       @page {
         size: A4 portrait;
-        margin: 8mm;
+        margin: 4mm;
       }
       html, body {
         margin: 0 !important;
         padding: 0 !important;
         background: #ffffff !important;
-        width: 900px !important;
+        width: 100% !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }
@@ -91,17 +109,22 @@ export const printInvoiceDocument = (selector = '.printable-invoice-root'): void
       }
       @media print {
         ${desktopPrintCss}
-        body {
-          zoom: 0.78;
-          width: 900px !important;
+        html, body {
+          width: 100% !important;
+          height: auto !important;
+          zoom: 1 !important;
         }
         .invoice-document {
-          width: 900px !important;
+          width: 100% !important;
           max-width: none !important;
           min-height: auto !important;
+          height: auto !important;
+          display: block !important;
+          box-sizing: border-box !important;
           border: none !important;
           box-shadow: none !important;
           padding: 0 !important;
+          margin: 0 !important;
         }
         .invoice-document .whitespace-nowrap {
           white-space: nowrap !important;
@@ -126,13 +149,29 @@ export const printInvoiceDocument = (selector = '.printable-invoice-root'): void
   const triggerPrint = () => {
     const win = iframe.contentWindow;
     if (!win) return;
+    const previousTitle = document.title;
+    if (safeTitle) {
+      document.title = safeTitle;
+    }
+
+    let restored = false;
+    const cleanup = () => {
+      if (restored) return;
+      restored = true;
+      if (safeTitle) {
+        document.title = previousTitle;
+      }
+      setTimeout(() => {
+        if (iframe.parentNode) {
+          iframe.parentNode.removeChild(iframe);
+        }
+      }, 300);
+    };
+
+    win.addEventListener('afterprint', cleanup, { once: true });
     win.focus();
     win.print();
-    setTimeout(() => {
-      if (iframe.parentNode) {
-        iframe.parentNode.removeChild(iframe);
-      }
-    }, 1000);
+    setTimeout(cleanup, 1500);
   };
 
   setTimeout(triggerPrint, 250);

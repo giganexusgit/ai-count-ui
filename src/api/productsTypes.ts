@@ -147,3 +147,72 @@ export interface ProductListResponse {
 export interface DeleteProductResponse {
   success: boolean;
 }
+
+export interface ProductHistoryDetails {
+  id: string;
+  name: string;
+  sku?: string | null;
+  brandName?: string | null;
+  categoryName?: string | null;
+  hsn?: string | null;
+  unit: string;
+  currentStock: number;
+  openingStock: number;
+  lowStockThreshold: number;
+  salePrice: number;
+  purchasePrice?: number | null;
+  gstRate: number;
+  isEnabled: boolean;
+  isDeleted: boolean;
+  manufacturerProductCode?: string | null;
+  materialCode?: string | null;
+  tyreSize?: string | null;
+  pattern?: string | null;
+  vehicleCategory?: string | null;
+  productSeries?: string | null;
+  batteryCapacity?: string | null;
+  warrantySummary?: string | null;
+  mrp?: number | null;
+  rcp?: number | null;
+  dealerPrice?: number | null;
+  retailerPrice?: number | null;
+  currency: string;
+  priceIncludesGst: boolean;
+}
+
+export interface ProductHistorySummary {
+  totalTransactions: number;
+  totalPurchasedQty: number;
+  totalSoldQty: number;
+  totalPurchaseAmount: number;
+  totalSalesAmount: number;
+}
+
+export interface ProductHistoryTransaction {
+  id: string;
+  referenceId?: string | null;
+  referenceType: 'INVOICE' | 'PURCHASE_BILL' | 'INVENTORY_MOVEMENT';
+  transactionNumber: string;
+  transactionType: string;
+  transactionTypeLabel: string;
+  transactionDate: string;
+  partyName: string;
+  partyType: 'CUSTOMER' | 'SUPPLIER' | 'INTERNAL';
+  quantity: number;
+  balanceAfter?: number | null;
+  purchasePrice?: number | null;
+  sellingPrice?: number | null;
+  discount?: number | null;
+  taxRate?: number | null;
+  taxAmount?: number | null;
+  totalAmount?: number | null;
+  status: string;
+  notes?: string | null;
+  createdAt: string;
+}
+
+export interface ProductHistoryResponse {
+  product: ProductHistoryDetails;
+  summary: ProductHistorySummary;
+  transactions: ProductHistoryTransaction[];
+}

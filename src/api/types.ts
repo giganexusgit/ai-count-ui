@@ -95,6 +95,8 @@ export interface OrganizationResponse {
   gst_registration_date?: string | null;
   brand_management_enabled?: boolean;
   allow_negative_stock?: boolean;
+  credit_notes_enabled?: boolean;
+  debit_notes_enabled?: boolean;
   bank_name?: string | null;
   account_number?: string | null;
   ifsc_code?: string | null;
@@ -104,10 +106,28 @@ export interface OrganizationResponse {
   phone?: string | null;
   website?: string | null;
   logo_url?: string | null;
+  logo_size?: number | null;
+  branding?: {
+    logoUrl: string | null;
+    showLogoOnDocuments: boolean;
+    logoSize?: number;
+    updatedAt?: string | null;
+  };
   status: string;
   created_by: string;
   created_at: string;
   updated_at: string;
+}
+
+export interface OrganizationBrandingResponse {
+  id: string | null;
+  tenantId: string;
+  businessId: string;
+  logoUrl: string | null;
+  showLogoOnDocuments: boolean;
+  logoSize?: number;
+  hasLogo: boolean;
+  updatedAt: string | null;
 }
 
 export interface CreateOrganizationRequest {
@@ -128,6 +148,8 @@ export interface CreateOrganizationRequest {
   gst_registration_date?: string;
   brand_management_enabled?: boolean;
   allow_negative_stock?: boolean;
+  credit_notes_enabled?: boolean;
+  debit_notes_enabled?: boolean;
   bank_name?: string;
   account_number?: string;
   ifsc_code?: string;
@@ -157,6 +179,8 @@ export interface UpdateOrganizationRequest {
   gst_registration_date?: string;
   brand_management_enabled?: boolean;
   allow_negative_stock?: boolean;
+  credit_notes_enabled?: boolean;
+  debit_notes_enabled?: boolean;
   bank_name?: string;
   account_number?: string;
   ifsc_code?: string;

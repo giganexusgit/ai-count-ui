@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   LayoutDashboard,
   ArrowLeftRight,
@@ -17,6 +17,7 @@ import {
   Settings,
   ShieldCheck,
   // History,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   X,
@@ -43,6 +44,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const { currentUser, currentOrg, reviewItems } = useAccounting();
 
   const pendingReviewCount = reviewItems.filter((r) => r.status === 'Pending').length;
+  const [openMenus, setOpenMenus] = useState<Record<string, boolean>>(() => ({
+    '/sales': currentRoute.startsWith('/sales'),
+    '/purchases': currentRoute.startsWith('/purchases'),
+  }));
+
+  const toggleMenu = (key: string) => {
+    setOpenMenus((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   const navGroups: Array<{
     group: string;
@@ -52,69 +61,81 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: React.ComponentType<any>;
       badge?: string;
       count?: number;
+      children?: Array<{ label: string; route: string }>;
     }>;
   }> = [
-    {
-      group: 'Workspace',
-      items: [
-        { label: 'Dashboard', route: '/dashboard', icon: LayoutDashboard },
-        { label: 'Transactions', route: '/transactions', icon: ArrowLeftRight },
-        { label: 'Sales', route: '/sales', icon: Receipt },
-        { label: 'Purchases', route: '/purchases', icon: ShoppingBag },
-        { label: 'Expenses', route: '/expenses', icon: CreditCard },
-        // { label: 'Banking', route: '/banking', icon: Building2 },
-      ],
-    },
-    {
-      group: 'Contacts',
-      items: [
-        { label: 'Customers', route: '/customers', icon: Users },
-        { label: 'Vendors', route: '/vendors', icon: Briefcase },
-        { label: 'Catalog & Ledgers', route: '/catalog', icon: FileText },
-      ],
-    },
-    {
-      group: 'Compliance',
-      items: [
-        // { label: 'GST', route: '/gst', icon: FileSpreadsheet, badge: 'India' },
-        { label: 'Reports', route: '/reports', icon: FileText },
-      ],
-    },
-    // {
-    //   group: 'Intelligence',
-    //   items: [
-    //     { label: 'AI Assistant', route: '/ai-assistant', icon: Bot },
-    //     { label: 'AI Insights', route: '/insights', icon: Lightbulb },
-    //     {
-    //       label: 'Review Queue',
-    //       route: '/review',
-    //       icon: SearchCode,
-    //       count: pendingReviewCount > 0 ? pendingReviewCount : undefined,
-    //     },
-    //     { label: 'Document OCR', route: '/ai-assistant/documents', icon: ScanText },
-    //   ],
-    // },
-    {
-      group: 'System',
-      items: [
-        { label: 'Business Settings', route: '/settings/business', icon: Settings },
-        { label: 'Users & Roles', route: '/settings/users', icon: ShieldCheck },
-        // { label: 'Audit Log', route: '/audit-log', icon: History },
-      ],
-    },
-    ...(((currentUser as { platformRole?: string } | null)?.platformRole &&
-      (currentUser as { platformRole?: string } | null)?.platformRole !== 'NONE')
-      ? [
+      {
+        group: 'Workspace',
+        items: [
+          { label: 'Dashboard', route: '/dashboard', icon: LayoutDashboard },
+          { label: 'Transactions', route: '/transactions', icon: ArrowLeftRight },
           {
-            group: 'Platform Administration',
-            items: [
-              { label: 'Organizations', route: '/admin/organizations', icon: Building2 },
-              { label: 'Users', route: '/admin/users', icon: Users },
+            label: 'Sales',
+            route: '/sales',
+            icon: Receipt,
+            children: [
+              { label: 'All Sales Invoices', route: '/sales' },
+              { label: 'Create Invoice', route: '/sales/create-invoice' },
+              // { label: 'Chat Invoice (AI)', route: '/sales/chat-invoice' },
+              ...(currentOrg?.creditNotesEnabled !== false
+                ? [{ label: 'Credit Notes', route: '/sales/credit-notes' }]
+                : []),
             ],
           },
-        ]
-      : []),
-  ];
+          {
+            label: 'Purchase',
+            route: '/purchases',
+            icon: ShoppingBag,
+            children: [
+              { label: 'All Purchase Invoices', route: '/purchases' },
+              { label: 'Record Bill', route: '/purchases/create-bill' },
+              ...(currentOrg?.debitNotesEnabled !== false
+                ? [{ label: 'Debit Notes', route: '/purchases/debit-notes' }]
+                : []),
+            ],
+          },
+          { label: 'Expenses', route: '/expenses', icon: CreditCard },
+          // { label: 'Banking', route: '/banking', icon: Building2 },
+        ],
+      },
+      {
+        group: 'Contacts',
+        items: [
+          { label: 'Customers', route: '/customers', icon: Users },
+          { label: 'Vendors', route: '/vendors', icon: Briefcase },
+          { label: 'Catalog & Ledgers', route: '/catalog', icon: FileText },
+        ],
+      },
+      {
+        group: 'Compliance',
+        items: [
+          // { label: 'GST', route: '/gst', icon: FileSpreadsheet, badge: 'India' },
+          { label: 'Reports', route: '/reports', icon: FileText },
+        ],
+      },
+      // {
+      //   group: 'Intelligence',
+      //   items: [
+      //     { label: 'AI Assistant', route: '/ai-assistant', icon: Bot },
+      //     { label: 'AI Insights', route: '/insights', icon: Lightbulb },
+      //     {
+      //       label: 'Review Queue',
+      //       route: '/review',
+      //       icon: SearchCode,
+      //       count: pendingReviewCount > 0 ? pendingReviewCount : undefined,
+      //     },
+      //     { label: 'Document OCR', route: '/ai-assistant/documents', icon: ScanText },
+      //   ],
+      // },
+      {
+        group: 'System',
+        items: [
+          { label: 'Business Settings', route: '/settings/business', icon: Settings },
+          { label: 'Preferences › Modules', route: '/settings/preferences', icon: ShieldCheck },
+          // { label: 'Audit Log', route: '/audit-log', icon: History },
+        ],
+      },
+    ];
 
   const handleNavClick = (route: string) => {
     navigate(route);
@@ -125,18 +146,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <>
       {/* ─── MOBILE BACKDROP & DRAWER (< lg) ─── */}
       <div
-        className={`fixed inset-0 bg-neutral-950/40 backdrop-blur-xs z-40 lg:hidden transition-opacity duration-300 ease-in-out ${
-          mobileOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
-        }`}
+        className={`fixed inset-0 bg-neutral-950/40 backdrop-blur-xs z-40 lg:hidden transition-opacity duration-300 ease-in-out ${mobileOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+          }`}
         onClick={() => setMobileOpen(false)}
         aria-hidden="true"
       />
 
       <aside
         id="mobile-sidebar"
-        className={`fixed top-0 left-0 bottom-0 w-72 max-w-[85vw] bg-white text-neutral-900 z-50 shadow-2xl flex flex-col lg:hidden transition-transform duration-300 ease-out border-r border-neutral-200 select-none ${
-          mobileOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        className={`fixed top-0 left-0 bottom-0 w-72 max-w-[85vw] bg-white text-neutral-900 z-50 shadow-2xl flex flex-col lg:hidden transition-transform duration-300 ease-out border-r border-neutral-200 select-none ${mobileOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
       >
         {/* Mobile Header */}
         <div className="h-16 px-4 flex items-center justify-between border-b border-neutral-200 shrink-0">
@@ -187,35 +206,74 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <ul className="space-y-0.5">
                 {group.items.map((item) => {
                   const Icon = item.icon;
-                  const isActive = currentRoute === item.route || (item.route !== '/dashboard' && currentRoute.startsWith(item.route));
+                  const hasChildren = Boolean(item.children && item.children.length > 0);
+                  const isOpen = Boolean(openMenus[item.route]);
+                  const isActive =
+                    item.route === '/sales'
+                      ? currentRoute === '/sales' ||
+                      currentRoute === '/sales/invoices' ||
+                      currentRoute === '/sales/create-invoice' ||
+                      currentRoute === '/sales/credit-notes'
+                      : item.route === '/purchases'
+                        ? currentRoute === '/purchases' ||
+                        currentRoute === '/purchases/bills' ||
+                        currentRoute === '/purchases/debit-notes'
+                        : currentRoute === item.route ||
+                        (item.route !== '/dashboard' && currentRoute.startsWith(item.route));
                   return (
                     <li key={`m-${item.route}`}>
                       <button
-                        onClick={() => handleNavClick(item.route)}
-                        className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs transition-colors text-left rounded-xs ${
-                          isActive
+                        onClick={() => {
+                          if (hasChildren) {
+                            toggleMenu(item.route);
+                          } else {
+                            handleNavClick(item.route);
+                          }
+                        }}
+                        className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs transition-colors text-left rounded-xs ${isActive
                             ? 'bg-neutral-100 border-l-2 border-neutral-900 font-semibold text-neutral-900'
                             : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 font-medium'
-                        }`}
+                          }`}
                       >
                         <Icon
                           size={16}
-                          className={`shrink-0 ${
-                            isActive ? 'text-neutral-900' : 'text-neutral-500'
-                          }`}
+                          className={`shrink-0 ${isActive ? 'text-neutral-900' : 'text-neutral-500'
+                            }`}
                         />
                         <span className="truncate flex-1">{item.label}</span>
-                        {item.count !== undefined && (
-                          <span className="px-1.5 py-0.5 bg-neutral-900 text-white text-[10px] font-mono rounded-full font-bold">
-                            {item.count}
-                          </span>
-                        )}
-                        {item.badge && (
-                          <span className="px-1 py-0.2 text-[9px] font-mono uppercase bg-neutral-200 text-neutral-700">
-                            {item.badge}
-                          </span>
+                        {hasChildren && (
+                          <ChevronDown
+                            size={14}
+                            className={`shrink-0 text-neutral-400 transition-transform duration-200 ease-in-out ${isOpen ? 'rotate-180' : ''
+                              }`}
+                          />
                         )}
                       </button>
+                      {hasChildren && (
+                        <div
+                          className={`grid transition-[grid-template-rows,opacity] duration-200 ease-in-out ${isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                            }`}
+                        >
+                          <ul className="overflow-hidden mt-0.5 ml-6 pl-2.5 border-l border-neutral-200 space-y-0.5">
+                            {item.children!.map((sub) => {
+                              const subActive = currentRoute === sub.route;
+                              return (
+                                <li key={`m-sub-${sub.route}`}>
+                                  <button
+                                    onClick={() => handleNavClick(sub.route)}
+                                    className={`w-full text-left px-2.5 py-1.5 text-xs rounded-xs transition-colors ${subActive
+                                        ? 'font-semibold text-neutral-950 bg-neutral-100'
+                                        : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-50'
+                                      }`}
+                                  >
+                                    {sub.label}
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      )}
                     </li>
                   );
                 })}
@@ -245,15 +303,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* ─── DESKTOP SIDEBAR (>= lg) ─── */}
       <aside
         id="desktop-sidebar"
-        className={`hidden lg:flex fixed top-0 left-0 h-screen bg-white text-neutral-900 border-r border-neutral-200 flex-col z-30 transition-[width] duration-300 ease-in-out motion-reduce:transition-none select-none ${
-          collapsed ? 'w-16' : 'w-64'
-        }`}
+        className={`hidden lg:flex fixed top-0 left-0 h-screen bg-white text-neutral-900 border-r border-neutral-200 flex-col z-30 transition-[width] duration-300 ease-in-out motion-reduce:transition-none select-none ${collapsed ? 'w-16' : 'w-64'
+          }`}
       >
         {/* Brand Header */}
         <div
-          className={`h-16 flex items-center border-b border-neutral-200 shrink-0 relative transition-all duration-300 ${
-            collapsed ? 'justify-center px-2' : 'justify-between px-3.5'
-          }`}
+          className={`h-16 flex items-center border-b border-neutral-200 shrink-0 relative transition-all duration-300 ${collapsed ? 'justify-center px-2' : 'justify-between px-3.5'
+            }`}
         >
           {!collapsed ? (
             <>
@@ -307,9 +363,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Tenant Context Pill */}
         <div
-          className={`overflow-hidden transition-all duration-300 ease-in-out shrink-0 bg-neutral-50 border-neutral-200 ${
-            !collapsed && currentOrg ? 'max-h-24 px-4 py-2.5 border-b opacity-100' : 'max-h-0 py-0 px-0 border-b-0 opacity-0 pointer-events-none'
-          }`}
+          className={`overflow-hidden transition-all duration-300 ease-in-out shrink-0 bg-neutral-50 border-neutral-200 ${!collapsed && currentOrg ? 'max-h-24 px-4 py-2.5 border-b opacity-100' : 'max-h-0 py-0 px-0 border-b-0 opacity-0 pointer-events-none'
+            }`}
         >
           {currentOrg && (
             <div className="whitespace-nowrap overflow-hidden">
@@ -332,41 +387,63 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {navGroups.map((group) => (
             <div key={group.group}>
               <p
-                className={`px-2 mb-1.5 text-[10px] font-bold text-neutral-400 uppercase tracking-widest overflow-hidden whitespace-nowrap transition-all duration-300 ${
-                  collapsed ? 'opacity-0 h-0 my-0' : 'opacity-100 h-auto'
-                }`}
+                className={`px-2 mb-1.5 text-[10px] font-bold text-neutral-400 uppercase tracking-widest overflow-hidden whitespace-nowrap transition-all duration-300 ${collapsed ? 'opacity-0 h-0 my-0' : 'opacity-100 h-auto'
+                  }`}
               >
                 {group.group}
               </p>
               <ul className="space-y-0.5">
                 {group.items.map((item) => {
                   const Icon = item.icon;
-                  const isActive = currentRoute === item.route || (item.route !== '/dashboard' && currentRoute.startsWith(item.route));
+                  const hasChildren = Boolean(item.children && item.children.length > 0);
+                  const isOpen = Boolean(openMenus[item.route]);
+                  const isActive =
+                    item.route === '/sales'
+                      ? currentRoute === '/sales' ||
+                      currentRoute === '/sales/invoices' ||
+                      currentRoute === '/sales/create-invoice' ||
+                      currentRoute === '/sales/credit-notes'
+                      : item.route === '/purchases'
+                        ? currentRoute === '/purchases' ||
+                        currentRoute === '/purchases/bills' ||
+                        currentRoute === '/purchases/debit-notes'
+                        : currentRoute === item.route ||
+                        (item.route !== '/dashboard' && currentRoute.startsWith(item.route));
                   return (
                     <li key={item.route}>
                       <button
-                        onClick={() => navigate(item.route)}
+                        onClick={() => {
+                          if (hasChildren && !collapsed) {
+                            toggleMenu(item.route);
+                          } else {
+                            navigate(item.route);
+                          }
+                        }}
                         id={`nav-link-${item.route.replace(/[\/]/g, '-')}`}
-                        className={`w-full flex items-center gap-2.5 py-2 text-xs transition-colors text-left group ${
-                          isActive
+                        className={`w-full flex items-center gap-2.5 py-2 text-xs transition-colors text-left group ${isActive
                             ? 'bg-neutral-100 border-l-2 border-neutral-900 font-semibold text-neutral-900'
                             : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900 font-medium'
-                        } ${
-                          collapsed ? 'justify-center px-0' : 'px-2.5'
-                        }`}
+                          } ${collapsed ? 'justify-center px-0' : 'px-2.5'
+                          }`}
                         title={collapsed ? `${item.label} (${group.group})` : undefined}
                       >
                         <Icon
                           size={16}
-                          className={`shrink-0 transition-colors ${
-                            isActive ? 'text-neutral-900' : 'text-neutral-500 group-hover:text-neutral-900'
-                          }`}
+                          className={`shrink-0 transition-colors ${isActive ? 'text-neutral-900' : 'text-neutral-500 group-hover:text-neutral-900'
+                            }`}
                         />
                         {!collapsed && (
                           <>
                             <span className="truncate flex-1 whitespace-nowrap">
                               {item.label}
                             </span>
+                            {hasChildren && (
+                              <ChevronDown
+                                size={14}
+                                className={`shrink-0 text-neutral-400 transition-transform duration-200 ease-in-out ${isOpen ? 'rotate-180' : ''
+                                  }`}
+                              />
+                            )}
                             {item.count !== undefined && (
                               <span className="ml-2 text-[10px] bg-red-100 text-red-700 px-1.5 py-0.5 rounded-full font-bold shrink-0">
                                 {item.count}
@@ -380,6 +457,31 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           </>
                         )}
                       </button>
+                      {hasChildren && !collapsed && (
+                        <div
+                          className={`grid transition-[grid-template-rows,opacity] duration-200 ease-in-out ${isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                            }`}
+                        >
+                          <ul className="overflow-hidden mt-0.5 ml-6 pl-2.5 border-l border-neutral-200 space-y-0.5">
+                            {item.children!.map((sub) => {
+                              const subActive = currentRoute === sub.route;
+                              return (
+                                <li key={`sub-${sub.route}`}>
+                                  <button
+                                    onClick={() => navigate(sub.route)}
+                                    className={`w-full text-left px-2.5 py-1.5 text-xs rounded-xs transition-colors ${subActive
+                                        ? 'font-semibold text-neutral-950 bg-neutral-100'
+                                        : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-50'
+                                      }`}
+                                  >
+                                    {sub.label}
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      )}
                     </li>
                   );
                 })}

@@ -18,7 +18,9 @@ import { DashboardView } from './components/dashboard/DashboardView';
 import { TransactionsView } from './components/transactions/TransactionsView';
 import { CatalogView } from './components/catalog/CatalogView';
 import { SalesView } from './components/sales/SalesView';
+import { CreditNotesView } from './components/sales/CreditNotesView';
 import { PurchasesView } from './components/purchases/PurchasesView';
+import { DebitNotesView } from './components/purchases/DebitNotesView';
 import { ExpensesView } from './components/expenses/ExpensesView';
 // import { BankingView } from './components/banking/BankingView';
 import { CustomersView } from './components/customers/CustomersView';
@@ -31,9 +33,7 @@ import { ReviewQueueView } from './components/review/ReviewQueueView';
 import { SettingsView } from './components/settings/SettingsView';
 // import { AuditLogView } from './components/audit/AuditLogView';
 import { InvoiceCreationFlow } from './components/invoices/InvoiceCreationFlow';
-// Admin Views
-import { OrganizationsView } from './components/admin/OrganizationsView';
-import { UsersView } from './components/admin/UsersView';
+import { ChatInvoiceView } from './components/invoices/ChatInvoiceView';
 
 const AppContent: React.FC = () => {
   const { currentOrg } = useAccounting();
@@ -153,7 +153,12 @@ const AppContent: React.FC = () => {
       case '/transactions':
         return <TransactionsView navigate={navigate} />;
       case '/sales':
+      case '/sales/invoices':
         return <SalesView navigate={navigate} />;
+      case '/sales/credit-notes':
+        return <CreditNotesView navigate={navigate} />;
+      case '/sales/chat-invoice':
+        return <ChatInvoiceView navigate={navigate} />;
       case '/sales/create-invoice':
       case '/invoices/create':
       case '/create-invoice':
@@ -164,7 +169,12 @@ const AppContent: React.FC = () => {
           />
         );
       case '/purchases':
+      case '/purchases/bills':
         return <PurchasesView navigate={navigate} />;
+      case '/purchases/create-bill':
+        return <PurchasesView navigate={navigate} initialRecordBill />;
+      case '/purchases/debit-notes':
+        return <DebitNotesView navigate={navigate} />;
       case '/catalog':
       case '/products':
         return <CatalogView navigate={navigate} />;
@@ -188,14 +198,11 @@ const AppContent: React.FC = () => {
         return <ReviewQueueView navigate={navigate} />;
       case '/settings':
       case '/settings/business':
-      case '/settings/users':
+      case '/settings/preferences':
+      case '/settings/modules':
         return <SettingsView navigate={navigate} />;
       // case '/audit-log':
       //   return <AuditLogView navigate={navigate} />;
-      case '/admin/organizations':
-        return <OrganizationsView navigate={navigate} />;
-      case '/admin/users':
-        return <UsersView navigate={navigate} />;
       default:
         return <DashboardView navigate={navigate} />;
     }

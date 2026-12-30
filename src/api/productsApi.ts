@@ -6,6 +6,7 @@ import type {
   UpdateProductDto,
   ProductListResponse,
   DeleteProductResponse,
+  ProductHistoryResponse,
 } from './productsTypes';
 
 export const productsApi = {
@@ -28,7 +29,7 @@ export const productsApi = {
     const all: Product[] = [];
     let page = 1;
     let total = 0;
-    const limit = 100;
+    const limit = 500;
     do {
       const response = await apiClient.get('/products', {
         params: { ...params, page, limit },
@@ -41,9 +42,9 @@ export const productsApi = {
     } while (all.length < total);
     return { data: all, total, page: 1, limit: all.length || limit };
   },
-  async search(q: string, limit = 50): Promise<ProductListResponse> {
+  async search(q: string, limit = 50, brandName?: string): Promise<ProductListResponse> {
     const response = await apiClient.get('/products/search', {
-      params: { q, limit },
+      params: { q, limit, ...(brandName ? { brandName } : {}) },
     });
     return unwrapApiResponse<ProductListResponse>(response.data);
   },
@@ -96,5 +97,11 @@ export const productsApi = {
   async delete(id: string): Promise<DeleteProductResponse> {
     const response = await apiClient.delete(`/products/${id}`);
     return unwrapApiResponse<DeleteProductResponse>(response.data);
+  },
+  async getHistoryByCode(code: string): Promise<ProductHistoryResponse> {
+    const response = await apiClient.get('/products/history/by-code', {
+      params: { code },
+    });
+    return unwrapApiResponse<ProductHistoryResponse>(response.data);
   },
 };

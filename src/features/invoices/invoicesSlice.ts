@@ -130,6 +130,7 @@ const invoicesSlice = createSlice({
     });
     builder.addCase(updateInvoice.fulfilled, (state, action) => {
       state.status = 'succeeded';
+      state.selected = action.payload;
       upsertInvoice(state, action.payload);
     });
     builder.addCase(updateInvoice.rejected, (state, action) => {

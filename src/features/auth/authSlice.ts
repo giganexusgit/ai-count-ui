@@ -268,12 +268,15 @@ const authSlice = createSlice({
         state.isInitialized = true;
         state.signupRequiresEmailConfirmation = false;
       })
-      .addCase(logout.rejected, (state, action) => {
-        state.status = 'failed';
-        state.error = action.payload || {
-          code: 'LOGOUT_FAILED',
-          message: action.error.message || 'Unable to sign out.',
-        };
+      .addCase(logout.rejected, (state) => {
+        state.session = null;
+        state.user = null;
+        state.status = 'idle';
+        state.error = null;
+        state.isAuthenticated = false;
+        state.isInitializing = false;
+        state.isInitialized = true;
+        state.signupRequiresEmailConfirmation = false;
       })
       .addCase(restoreSession.pending, (state) => {
         state.isInitializing = true;

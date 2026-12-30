@@ -5,6 +5,7 @@ import {
   restoreSession,
   setSessionSummary,
 } from '../features/auth/authSlice';
+import { consumeExplicitLogout } from '../api/authApi';
 import { clearUserProfile, fetchCurrentUserProfile } from '../features/users/usersSlice';
 import {
   clearOrganizations,
@@ -59,9 +60,12 @@ export const AuthSessionBootstrap = () => {
     }
 
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      // Only an explicit sign-out should clear an authenticated Redux state.
-      // INITIAL_SESSION may arrive with no session while restoreSession is still resolving.
+      // Only clear authenticated state when the user explicitly signed out;
+      // ignore background SIGNED_OUT events from transient token-refresh failures.
       if (event === 'SIGNED_OUT') {
+        if (!consumeExplicitLogout()) {
+          return;
+        }
         hydratedUserIdRef.current = null;
         dispatch(clearAuth());
         dispatch(clearUserProfile());
