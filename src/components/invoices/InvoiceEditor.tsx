@@ -1200,7 +1200,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
                 <th className="py-2 pr-2 w-24">Unit</th>
                 <th className="py-2 pr-2 w-24 text-right">Rate (₹)</th>
                 <th className="py-2 pr-2 w-20 text-right">Disc %</th>
-                <th className="py-2 pr-2 w-20 text-right">GST %</th>
+                <th className="py-2 pr-2 w-24 text-right">GST %</th>
                 <th className="py-2 pr-2 w-24 text-right">Total</th>
                 <th className="py-2 w-8"></th>
               </tr>
@@ -1433,6 +1433,33 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
               </span>
             </div>
           )}
+          <div className="flex items-center justify-between gap-2 text-neutral-600">
+            <span className="shrink-0">GST Type</span>
+            <div className="inline-flex border border-neutral-300 rounded-xs overflow-hidden text-[11px] font-mono">
+              <button
+                type="button"
+                onClick={() => handleToggleSupplyType(false)}
+                className={`px-2 py-1 ${
+                  !formData.metadata.isInterstate
+                    ? 'bg-neutral-900 text-white'
+                    : 'bg-white text-neutral-600 hover:bg-neutral-50'
+                }`}
+              >
+                CGST + SGST
+              </button>
+              <button
+                type="button"
+                onClick={() => handleToggleSupplyType(true)}
+                className={`px-2 py-1 border-l border-neutral-300 ${
+                  formData.metadata.isInterstate
+                    ? 'bg-neutral-900 text-white'
+                    : 'bg-white text-neutral-600 hover:bg-neutral-50'
+                }`}
+              >
+                IGST
+              </button>
+            </div>
+          </div>
           {formData.metadata.isInterstate ? (
             <div className="flex justify-between text-neutral-600">
               <span>IGST</span>

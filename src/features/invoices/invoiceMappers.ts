@@ -45,6 +45,13 @@ const resolveIsInterState = (
   inv: ApiInvoice,
   orgContext?: { gstin?: string; stateCode?: string; state?: string },
 ): boolean => {
+  const items = inv.items ?? [];
+  if (items.some((it) => Number(it.igstAmount) > 0 && Number(it.cgstAmount) === 0)) {
+    return true;
+  }
+  if (items.some((it) => Number(it.cgstAmount) > 0 || Number(it.sgstAmount) > 0)) {
+    return false;
+  }
   const orgStateCode =
     (orgContext?.gstin || '').trim().slice(0, 2) ||
     (orgContext?.stateCode || '').trim();
@@ -130,6 +137,7 @@ export const toCreateInvoiceRequestFromForm = (
     notes: formData.notes?.trim() ? formData.notes : undefined,
     terms: formData.termsAndConditions?.trim() ? formData.termsAndConditions : undefined,
     ...(billDiscount > 0 ? { additionalDiscount: billDiscount } : { additionalDiscount: 0 }),
+    isInterState: formData.metadata.isInterstate,
     items: formData.items
     .filter((item) => item.description.trim() || item.productId)
     .map((item) => {

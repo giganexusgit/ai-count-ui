@@ -307,15 +307,21 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
     const custStateCode = (inv.customerGstin || cust?.gstin || '').trim().slice(0, 2);
     const normalizeState = (s?: string) =>
       (s || '').replace(/\(\d+\)/g, '').trim().toLowerCase();
-    const isInterstate =
-      /^\d{2}$/.test(orgStateCode) && /^\d{2}$/.test(custStateCode)
-        ? orgStateCode !== custStateCode
-        : Boolean(
-            currentOrg?.state &&
-              (cust?.state || inv.placeOfSupply) &&
-              normalizeState(currentOrg.state) !==
-                normalizeState(cust?.state || inv.placeOfSupply),
-          );
+    const hasApiSplit = (apiInv?.items ?? []).some(
+      (it) => Number(it.igstAmount) > 0 || Number(it.cgstAmount) > 0 || Number(it.sgstAmount) > 0,
+    );
+    const isInterstate = hasApiSplit
+      ? (apiInv?.items ?? []).some((it) => Number(it.igstAmount) > 0 && Number(it.cgstAmount) === 0)
+      : typeof inv.isInterState === 'boolean'
+        ? inv.isInterState
+        : /^\d{2}$/.test(orgStateCode) && /^\d{2}$/.test(custStateCode)
+          ? orgStateCode !== custStateCode
+          : Boolean(
+              currentOrg?.state &&
+                (cust?.state || inv.placeOfSupply) &&
+                normalizeState(currentOrg.state) !==
+                  normalizeState(cust?.state || inv.placeOfSupply),
+            );
 
     const addrSnap =
       apiInv?.customerAddressSnapshot && typeof apiInv.customerAddressSnapshot === 'object'

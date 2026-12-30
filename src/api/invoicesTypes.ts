@@ -28,6 +28,9 @@ export interface InvoiceItem {
   discount: number;
   taxRate: number;
   taxAmount: number;
+  cgstAmount?: number;
+  sgstAmount?: number;
+  igstAmount?: number;
   lineTotal: number;
   createdAt?: string;
   updatedAt?: string;
@@ -88,6 +91,7 @@ export interface CreateInvoiceDto {
   notes?: string;
   terms?: string;
   additionalDiscount?: number;
+  isInterState?: boolean;
   items: CreateInvoiceItemDto[];
 }
 
