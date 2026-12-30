@@ -24,12 +24,12 @@ import { printInvoiceDocument } from '../../utils/printInvoice';
 import { useAccounting } from '../../context/AccountingContext';
 import { useAppDispatch, useAppSelector } from '../../app/hooks';
 import { TablePagination, paginateItems } from '../common/TablePagination';
+import { DateRangePicker } from '../common/DateRangePicker';
 import {
-  DatePeriodFilter,
-  DATE_PERIOD_OPTIONS,
+  DateRangeFilter,
   SortOption,
   SORT_OPTIONS,
-  matchesDatePeriod,
+  matchesDateRange,
   sortRecords,
 } from '../../utils/listFilters';
 import {
@@ -91,7 +91,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [vendorFilter, setVendorFilter] = useState<string>('');
   const [itcFilter, setItcFilter] = useState<'ALL' | 'ELIGIBLE' | 'INELIGIBLE'>('ALL');
-  const [datePeriod, setDatePeriod] = useState<DatePeriodFilter>('ALL');
+  const [dateRange, setDateRange] = useState<DateRangeFilter>({ from: '', to: '' });
   const [sortBy, setSortBy] = useState<SortOption>('date-desc');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -695,7 +695,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
       }
       if (itcFilter === 'ELIGIBLE' && !(Number(b.itcClaimedAmount) > 0)) return false;
       if (itcFilter === 'INELIGIBLE' && Number(b.itcClaimedAmount) > 0) return false;
-      if (!matchesDatePeriod(b.billDate, datePeriod)) return false;
+      if (!matchesDateRange(b.billDate, dateRange)) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase();
         return (
@@ -1074,21 +1074,14 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
             <option value="INELIGIBLE">Ineligible</option>
           </select>
 
-          <select
-            aria-label="Filter by date period"
-            value={datePeriod}
-            onChange={(e) => {
-              setDatePeriod(e.target.value as DatePeriodFilter);
+          <DateRangePicker
+            value={dateRange}
+            onChange={(next) => {
+              setDateRange(next);
               setPage(1);
             }}
-            className="h-9 w-full sm:w-36 px-2.5 text-xs bg-slate-50/70 border border-slate-200 rounded-xs text-slate-800 focus:bg-white focus:outline-none focus:border-slate-900 transition-colors"
-          >
-            {DATE_PERIOD_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+            className="w-full sm:w-48"
+          />
 
           <div className="relative w-full sm:w-48">
             <ArrowUpDown size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -1109,14 +1102,14 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
             </select>
           </div>
 
-          {(searchQuery || vendorFilter || itcFilter !== 'ALL' || datePeriod !== 'ALL' || sortBy !== 'date-desc') && (
+          {(searchQuery || vendorFilter || itcFilter !== 'ALL' || dateRange.from || dateRange.to || sortBy !== 'date-desc') && (
             <button
               type="button"
               onClick={() => {
                 setSearchQuery('');
                 setVendorFilter('');
                 setItcFilter('ALL');
-                setDatePeriod('ALL');
+                setDateRange({ from: '', to: '' });
                 setSortBy('date-desc');
                 setPage(1);
               }}
