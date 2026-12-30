@@ -151,8 +151,12 @@ export const CreditNotesView: React.FC<CreditNotesViewProps> = ({ navigate: _nav
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!window.confirm('Delete this draft credit note?')) return;
+  const handleDelete = async (id: string, status?: string) => {
+    const msg =
+      status === 'FINALIZED'
+        ? 'Delete this finalized credit note?'
+        : 'Delete this credit note?';
+    if (!window.confirm(msg)) return;
     setBusyId(id);
     setError('');
     try {
@@ -265,28 +269,26 @@ export const CreditNotesView: React.FC<CreditNotesViewProps> = ({ navigate: _nav
                   </td>
                   <td className="text-right whitespace-nowrap space-x-2">
                     {cn.status === 'DRAFT' && (
-                      <>
-                        <button
-                          type="button"
-                          disabled={busyId === cn.id}
-                          onClick={() => void handleFinalize(cn.id)}
-                          className="text-[11px] font-semibold text-emerald-700 hover:underline inline-flex items-center gap-1"
-                        >
-                          <CheckCircle2 size={12} /> Finalize
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busyId === cn.id}
-                          onClick={() => void handleDelete(cn.id)}
-                          className="text-[11px] font-semibold text-red-600 hover:underline inline-flex items-center gap-1"
-                        >
-                          <Trash2 size={12} /> Delete
-                        </button>
-                      </>
+                      <button
+                        type="button"
+                        disabled={busyId === cn.id}
+                        onClick={() => void handleFinalize(cn.id)}
+                        className="text-[11px] font-semibold text-emerald-700 hover:underline inline-flex items-center gap-1"
+                      >
+                        <CheckCircle2 size={12} /> Finalize
+                      </button>
                     )}
                     {cn.status === 'FINALIZED' && (
                       <span className="text-[10px] font-mono text-slate-400">Posted to GL</span>
                     )}
+                    <button
+                      type="button"
+                      disabled={busyId === cn.id}
+                      onClick={() => void handleDelete(cn.id, cn.status)}
+                      className="text-[11px] font-semibold text-red-600 hover:underline inline-flex items-center gap-1"
+                    >
+                      <Trash2 size={12} /> Delete
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -297,7 +299,7 @@ export const CreditNotesView: React.FC<CreditNotesViewProps> = ({ navigate: _nav
 
       {isModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white border border-slate-300 rounded-xs shadow-2xl w-full max-w-3xl p-5 space-y-4 text-xs">
+          <div className="bg-white border border-slate-300 rounded-xs shadow-2xl w-full max-w-5xl max-h-[90vh] overflow-y-auto p-6 space-y-5 text-xs">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <h3 className="text-sm font-bold text-slate-950">Create Sales Credit Note</h3>
               <button type="button" onClick={() => setIsModalOpen(false)} className="text-slate-500 hover:text-slate-900">
