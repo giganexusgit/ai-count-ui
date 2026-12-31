@@ -123,3 +123,20 @@ export interface InvoiceCalculations {
   grandTotal: number;
   amountInWords: string;
 }
+
+/**
+ * Resolves the primary title (product name) and optional secondary description
+ * for an invoice line item so templates can display both consistently.
+ */
+export function getLineItemDisplay(
+  item: Pick<InvoiceItemForm, 'productName' | 'description'>,
+  fallback = 'Untitled Item',
+): { title: string; description: string | null } {
+  const productName = item.productName?.trim() || '';
+  const description = item.description?.trim() || '';
+
+  if (productName && description && productName !== description) {
+    return { title: productName, description };
+  }
+  return { title: productName || description || fallback, description: null };
+}

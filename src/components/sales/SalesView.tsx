@@ -349,6 +349,7 @@ export const SalesView: React.FC<SalesViewProps> = ({ navigate }) => {
       return {
         id: item.id || `item_${idx}`,
         productId,
+        productName: apiItem?.product?.name || prod?.name || item.productName,
         description: item.description || 'Line Item',
         hsn: item.hsnSac || item.hsn || apiItem?.hsn || prod?.hsn || '',
         quantity: qty,

@@ -1,5 +1,5 @@
 import React from 'react';
-import { InvoiceFormData, InvoiceCalculations } from '../types';
+import { InvoiceFormData, InvoiceCalculations, getLineItemDisplay } from '../types';
 import { formatINR, formatDate } from '../../../utils/formatters';
 
 interface TemplateProps {
@@ -90,12 +90,16 @@ export const CompactTemplate: React.FC<TemplateProps> = ({ data, calculations })
                 const taxable = qty * rate * (1 - disc / 100);
                 const taxAmt = (taxable * gst) / 100;
                 const lineTotal = taxable + taxAmt;
+                const { title, description } = getLineItemDisplay(item);
 
                 return (
                   <tr key={item.id || idx}>
                     <td className="p-1 border-r border-neutral-300 text-center text-neutral-500">{idx + 1}</td>
-                    <td className="p-1 border-r border-neutral-300 font-sans text-neutral-900 font-medium">
-                      {item.description || item.productName || 'Untitled Item'}
+                    <td className="p-1 border-r border-neutral-300 font-sans text-neutral-900">
+                      <div className="font-medium">{title}</div>
+                      {description && (
+                        <div className="text-[9px] text-neutral-600 leading-tight">{description}</div>
+                      )}
                     </td>
                     <td className="p-1 border-r border-neutral-300 text-center text-neutral-600">{item.hsn || '-'}</td>
                     <td className="p-1 border-r border-neutral-300 text-right font-bold text-neutral-950">

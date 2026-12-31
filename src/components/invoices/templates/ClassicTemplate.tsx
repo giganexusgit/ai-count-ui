@@ -1,5 +1,5 @@
 import React from 'react';
-import { InvoiceFormData, InvoiceCalculations } from '../types';
+import { InvoiceFormData, InvoiceCalculations, getLineItemDisplay } from '../types';
 import { formatDate, numberToWordsIndian } from '../../../utils/formatters';
 
 interface TemplateProps {
@@ -343,18 +343,20 @@ export const ClassicTemplate: React.FC<TemplateProps> = ({ data, calculations })
             <tbody>
               {items.map((item, idx) => {
                 const unitLabel = (item.unit || 'nos').toLowerCase();
-                const displayDesc =
-                  item.productName && item.description && item.description !== item.productName
-                    ? `${item.productName} (${item.description})`
-                    : item.description || item.productName || '—';
+                const { title, description } = getLineItemDisplay(item, '—');
 
                 return (
                   <tr key={item.id} className="align-top">
                     <td className="border-r border-neutral-800 px-1 pt-1.5 pb-1 text-center">
                       {idx + 1}
                     </td>
-                    <td className="border-r border-neutral-800 px-1.5 pt-1.5 pb-1 font-bold text-neutral-950">
-                      {displayDesc}
+                    <td className="border-r border-neutral-800 px-1.5 pt-1.5 pb-1 text-neutral-950">
+                      <div className="font-bold">{title}</div>
+                      {description && (
+                        <div className="font-normal text-[9.5px] text-neutral-700 leading-tight mt-0.5">
+                          {description}
+                        </div>
+                      )}
                     </td>
                     <td className="border-r border-neutral-800 px-1 pt-1.5 pb-1 text-center">
                       {item.hsn || '—'}

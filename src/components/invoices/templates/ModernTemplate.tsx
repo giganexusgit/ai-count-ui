@@ -1,5 +1,5 @@
 import React from 'react';
-import { InvoiceFormData, InvoiceCalculations } from '../types';
+import { InvoiceFormData, InvoiceCalculations, getLineItemDisplay } from '../types';
 import { formatINR, formatDate } from '../../../utils/formatters';
 import { QrCode, CheckCircle2, Shield, ArrowUpRight } from 'lucide-react';
 
@@ -130,12 +130,16 @@ export const ModernTemplate: React.FC<TemplateProps> = ({ data, calculations }) 
                 const taxable = qty * rate * (1 - disc / 100);
                 const taxAmt = (taxable * gst) / 100;
                 const lineTotal = taxable + taxAmt;
+                const { title, description } = getLineItemDisplay(item);
 
                 return (
                   <tr key={item.id || idx} className="hover:bg-neutral-50/80 transition-colors">
                     <td className="p-3 text-neutral-400 text-left">{idx + 1}</td>
-                    <td className="p-3 font-sans text-neutral-900 font-medium">
-                      <div>{item.description || item.productName || 'Untitled Item'}</div>
+                    <td className="p-3 font-sans text-neutral-900">
+                      <div className="font-medium">{title}</div>
+                      {description && (
+                        <div className="text-[10.5px] text-neutral-500 mt-0.5">{description}</div>
+                      )}
                     </td>
                     <td className="p-3 text-center text-neutral-500">{item.hsn || '-'}</td>
                     <td className="p-3 text-right font-bold text-neutral-900">
