@@ -1189,19 +1189,19 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
           </button>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[920px] text-left border-collapse text-xs">
+        <div className="overflow-x-auto visible-table-scrollbar pb-1">
+          <table className="w-full min-w-[1040px] text-left border-collapse text-xs">
             <thead>
               <tr className="border-b border-neutral-200 text-[11px] font-mono uppercase text-neutral-500">
-                <th className="py-2 pr-2 w-44">Product</th>
-                <th className="py-2 pr-2 min-w-[170px]">Description (Optional)</th>
-                <th className="py-2 pr-2 w-24">HSN/SAC</th>
-                <th className="py-2 pr-2 w-24 text-right">Qty</th>
-                <th className="py-2 pr-2 w-24">Unit</th>
-                <th className="py-2 pr-2 w-24 text-right">Rate (₹)</th>
-                <th className="py-2 pr-2 w-20 text-right">Disc %</th>
-                <th className="py-2 pr-2 w-24 text-right">GST %</th>
-                <th className="py-2 pr-2 w-24 text-right">Total</th>
+                <th className="py-2 pr-2 min-w-[200px]">Product</th>
+                <th className="py-2 pr-2 min-w-[180px]">Description (Optional)</th>
+                <th className="py-2 pr-2 min-w-[96px]">HSN/SAC</th>
+                <th className="py-2 pr-2 min-w-[80px] text-right">Qty</th>
+                <th className="py-2 pr-2 min-w-[96px]">Unit</th>
+                <th className="py-2 pr-2 min-w-[96px] text-right">Rate (₹)</th>
+                <th className="py-2 pr-2 min-w-[84px] text-right">Disc %</th>
+                <th className="py-2 pr-2 min-w-[84px] text-right">GST %</th>
+                <th className="py-2 pr-2 min-w-[104px] text-right">Total</th>
                 <th className="py-2 w-8"></th>
               </tr>
             </thead>

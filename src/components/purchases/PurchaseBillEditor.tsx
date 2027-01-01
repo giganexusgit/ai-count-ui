@@ -985,20 +985,20 @@ export const PurchaseBillEditor: React.FC<PurchaseBillEditorProps> = ({
               </button>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left border-collapse">
+            <div className="overflow-x-auto visible-table-scrollbar pb-1">
+              <table className="w-full min-w-[1140px] text-xs text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-neutral-200 text-[10px] font-mono uppercase tracking-wider text-neutral-500">
-                    <th className="py-2 pr-2 min-w-[200px]">Product</th>
-                    <th className="py-2 pr-2 min-w-[160px]">Description (Optional)</th>
-                    <th className="py-2 pr-2 w-24">HSN/SAC</th>
-                    <th className="py-2 pr-2 w-20 text-right">Qty</th>
-                    <th className="py-2 pr-2 w-24">Unit</th>
-                    <th className="py-2 pr-2 w-24 text-right">Rate (₹)</th>
-                    <th className="py-2 pr-2 w-24 text-right">Disc (₹)</th>
-                    <th className="py-2 pr-2 w-24 text-right">PRC (₹)</th>
-                    <th className="py-2 pr-2 w-20">GST %</th>
-                    <th className="py-2 pr-2 w-24 text-right">Amount</th>
+                  <tr className="border-b border-neutral-200 text-[11px] font-mono uppercase tracking-wider text-neutral-500">
+                    <th className="py-2 pr-2 min-w-[220px]">Product</th>
+                    <th className="py-2 pr-2 min-w-[170px]">Description (Optional)</th>
+                    <th className="py-2 pr-2 min-w-[96px]">HSN/SAC</th>
+                    <th className="py-2 pr-2 min-w-[76px] text-right">Qty</th>
+                    <th className="py-2 pr-2 min-w-[96px]">Unit</th>
+                    <th className="py-2 pr-2 min-w-[96px] text-right">Rate (₹)</th>
+                    <th className="py-2 pr-2 min-w-[92px] text-right">Disc (₹)</th>
+                    <th className="py-2 pr-2 min-w-[92px] text-right">PRC (₹)</th>
+                    <th className="py-2 pr-2 min-w-[82px]">GST %</th>
+                    <th className="py-2 pr-2 min-w-[104px] text-right">Amount</th>
                     <th className="py-2 w-8"></th>
                   </tr>
                 </thead>

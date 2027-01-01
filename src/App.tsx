@@ -235,7 +235,7 @@ const AppContent: React.FC = () => {
         />
 
         {/* Dynamic Page Content */}
-        <main className="flex-1 p-3.5 sm:p-5 md:p-6 lg:p-8 max-w-7xl w-full mx-auto min-w-0">
+        <main className="flex-1 p-3.5 sm:p-5 md:p-6 xl:p-8 max-w-7xl w-full mx-auto min-w-0">
           {renderCurrentView()}
         </main>
       </div>

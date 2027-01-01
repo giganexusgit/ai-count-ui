@@ -1,5 +1,20 @@
 @import "tailwindcss";
 
+@theme {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.35;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.1875rem;
+  --text-lg--line-height: 1.5;
+  --text-xl: 1.3125rem;
+  --text-xl--line-height: 1.4;
+  --text-2xl: 1.5625rem;
+  --text-2xl--line-height: 1.3;
+}
+
 @layer base {
   :root {
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -16,6 +31,7 @@
 
   body {
     font-family: var(--font-sans);
+    font-size: 0.9375rem;
     background-color: #FAFAFA;
     color: #171717;
     -webkit-font-smoothing: antialiased;
@@ -73,7 +89,7 @@
 /* Professional Polish table styles */
 .polish-table th,
 .swiss-table th {
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   font-weight: 700;
@@ -88,7 +104,7 @@
 .swiss-table td {
   padding: 0.75rem 1rem;
   border-bottom: 1px solid #F4F4F5;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
 }
 
 .polish-table tr:hover td,
