@@ -55,6 +55,7 @@ import {
   fetchLowStockProducts,
 } from '../../features/inventory/inventorySlice';
 import { productsApi } from '../../api/productsApi';
+import { purchasesApi, type PurchaseSummary } from '../../api/purchasesApi';
 import type { Product } from '../../api/productsTypes';
 import { VendorPaymentStatus } from '../../api/vendorPaymentsTypes';
 import type { VendorPayment } from '../../api/vendorPaymentsTypes';
@@ -109,6 +110,8 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
   const [billSuccess, setBillSuccess] = useState('');
   const [billBusy, setBillBusy] = useState<string | null>(null);
   const [selectedBillId, setSelectedBillId] = useState<string | null>(null);
+  const [summary, setSummary] = useState<PurchaseSummary | null>(null);
+  const [summaryLoading, setSummaryLoading] = useState<boolean>(false);
 
   // ────────────────────────────────────────────────────────────────
   // VENDOR PAYMENTS — real backend module (GET/POST /vendor-payments).
@@ -128,6 +131,44 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
   // Detail modal state (GET /vendor-payments/{id} + post/void actions)
   const [selectedVpId, setSelectedVpId] = useState<string | null>(null);
   const [postAccountId, setPostAccountId] = useState('');
+
+  useEffect(() => {
+    if (!activeOrganizationId) return;
+    if (dateRange.from && dateRange.to && dateRange.from > dateRange.to) return;
+
+    let cancelled = false;
+    setSummaryLoading(true);
+    purchasesApi
+      .getSummary({
+        fromDate: dateRange.from || undefined,
+        toDate: dateRange.to || undefined,
+      })
+      .then((res) => {
+        if (!cancelled) {
+          setSummary(res);
+        }
+      })
+      .catch(() => {
+        // Keep previous summary or zeroed fallback if request fails
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setSummaryLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    activeOrganizationId,
+    dateRange.from,
+    dateRange.to,
+    billRefresh,
+    vpRefresh,
+    billsState.items,
+    vpState.items,
+  ]);
 
   useEffect(() => {
     if (activeOrganizationId) {
@@ -656,24 +697,19 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
     }
   };
 
-  const activeBills = billsState.items.filter((b) => b.status !== 'CANCELLED');
-  const totalPurchases = activeBills.reduce((sum, b) => sum + Math.round(Number(b.grandTotal)), 0);
-  const totalItc = activeBills.reduce((sum, b) => sum + Number(b.itcClaimedAmount), 0);
-  const itcEligibleCount = activeBills.filter((b) => Number(b.itcClaimedAmount) > 0).length;
-  const openPayablesBills = activeBills.filter(
-    (b) => b.status === 'FINALIZED' || b.status === 'PARTIALLY_PAID',
-  );
-  const openPayables = openPayablesBills.reduce((sum, b) => sum + Math.round(Number(b.grandTotal)), 0);
-  const postedVendorPayments = vpState.items.filter(
-    (vp) => vp.status === VendorPaymentStatus.POSTED,
-  );
-  const paidFromBills = activeBills
-    .filter((b) => b.status === 'PAID')
-    .reduce((sum, b) => sum + Math.round(Number(b.grandTotal)), 0);
-  const totalSettledPayments =
-    postedVendorPayments.length > 0
-      ? postedVendorPayments.reduce((sum, vp) => sum + Number(vp.amount), 0)
-      : paidFromBills;
+  const hasCustomDateFilter = Boolean(dateRange.from || dateRange.to);
+  const totalPurchases = Math.round(summary?.totalPurchases ?? 0);
+  const totalBillsCount = summary?.totalBillsCount ?? 0;
+  const totalItc = summary?.claimableItc ?? 0;
+  const itcEligibleCount = summary?.itcEligibleCount ?? 0;
+  const openPayables = Math.round(summary?.payablesToSettle ?? 0);
+  const openPayablesCount = summary?.payablesBillsCount ?? 0;
+  const totalSettledPayments = Math.round(summary?.paidAndSettled ?? 0);
+  const paidSettledCount = summary?.paidCount ?? 0;
+  const paidSettledLabel =
+    summary?.paidSource === 'purchase_bills'
+      ? 'paid bills settled'
+      : 'vendor payments posted';
 
   const vendorFilterOptions = Array.from(
     new Map(
@@ -944,13 +980,13 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-slate-200 p-4 rounded-xs">
           <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-500">
-            Total Purchases (FY)
+            {hasCustomDateFilter ? 'Total Purchases' : 'Total Purchases (FY)'}
           </div>
-          <div className="text-xl font-bold font-mono text-slate-950 mt-1.5">
+          <div className={`text-xl font-bold font-mono text-slate-950 mt-1.5 transition-opacity ${summaryLoading ? 'animate-pulse opacity-60' : ''}`}>
             {formatINR(totalPurchases, false)}
           </div>
           <div className="mt-1 text-[10px] font-mono text-slate-500">
-            {activeBills.length} inward bills registered
+            {totalBillsCount} inward bills registered
           </div>
         </div>
 
@@ -958,7 +994,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
           <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-500">
             Claimable ITC (Tax Credit)
           </div>
-          <div className="text-xl font-bold font-mono text-emerald-700 mt-1.5">
+          <div className={`text-xl font-bold font-mono text-emerald-700 mt-1.5 transition-opacity ${summaryLoading ? 'animate-pulse opacity-60' : ''}`}>
             {formatINR(totalItc, false)}
           </div>
           <div className="mt-1 text-[10px] font-mono text-emerald-700 font-semibold">
@@ -970,11 +1006,11 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
           <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-500">
             Payables to Settle
           </div>
-          <div className="text-xl font-bold font-mono text-slate-950 mt-1.5">
+          <div className={`text-xl font-bold font-mono text-slate-950 mt-1.5 transition-opacity ${summaryLoading ? 'animate-pulse opacity-60' : ''}`}>
             {formatINR(openPayables, false)}
           </div>
           <div className="mt-1 text-[10px] font-mono text-slate-600">
-            {openPayablesBills.length} bills awaiting payment
+            {openPayablesCount} bills awaiting payment
           </div>
         </div>
 
@@ -982,11 +1018,11 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
           <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-500">
             Paid &amp; Settled
           </div>
-          <div className="text-xl font-bold font-mono text-emerald-700 mt-1.5">
+          <div className={`text-xl font-bold font-mono text-emerald-700 mt-1.5 transition-opacity ${summaryLoading ? 'animate-pulse opacity-60' : ''}`}>
             {formatINR(totalSettledPayments, false)}
           </div>
           <div className="mt-1 text-[10px] font-mono text-slate-500">
-            {postedVendorPayments.length} vendor payments posted
+            {paidSettledCount} {paidSettledLabel}
           </div>
         </div>
       </div>
@@ -1076,6 +1112,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
 
           <DateRangePicker
             value={dateRange}
+            commitOnApply
             onChange={(next) => {
               setDateRange(next);
               setPage(1);
