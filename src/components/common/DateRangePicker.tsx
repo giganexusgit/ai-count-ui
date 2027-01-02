@@ -6,6 +6,7 @@ interface DateRangePickerProps {
   value: DateRangeFilter;
   onChange: (next: DateRangeFilter) => void;
   className?: string;
+  commitOnApply?: boolean;
 }
 
 const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
@@ -38,9 +39,16 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
   value,
   onChange,
   className = '',
+  commitOnApply = false,
 }) => {
   const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<DateRangeFilter>(value);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  const activeRange = commitOnApply ? draft : value;
+  const isInvalidRange = Boolean(
+    activeRange.from && activeRange.to && activeRange.from > activeRange.to,
+  );
 
   const initialMonth = useMemo(() => {
     const base = parseYmd(value.from) || parseYmd(value.to) || new Date();
@@ -51,9 +59,10 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
 
   useEffect(() => {
     if (open) {
+      setDraft(value);
       setViewMonth(initialMonth);
     }
-  }, [open, initialMonth]);
+  }, [open, initialMonth, value]);
 
   useEffect(() => {
     if (!open) return;
@@ -90,15 +99,23 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
     return cells;
   }, [viewMonth]);
 
+  const updateRange = (next: DateRangeFilter) => {
+    if (commitOnApply) {
+      setDraft(next);
+    } else {
+      onChange(next);
+    }
+  };
+
   const handleDayClick = (ymd: string) => {
-    if (!value.from || (value.from && value.to)) {
-      onChange({ from: ymd, to: '' });
+    if (!activeRange.from || (activeRange.from && activeRange.to)) {
+      updateRange({ from: ymd, to: '' });
       return;
     }
-    if (ymd < value.from) {
-      onChange({ from: ymd, to: value.from });
+    if (ymd < activeRange.from) {
+      updateRange({ from: ymd, to: activeRange.from });
     } else {
-      onChange({ from: value.from, to: ymd });
+      updateRange({ from: activeRange.from, to: ymd });
     }
   };
 
@@ -254,12 +271,12 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
                 if (!cell) {
                   return <div key={`empty-${idx}`} className="h-7" />;
                 }
-                const isStart = value.from === cell.ymd;
-                const isEnd = value.to === cell.ymd;
+                const isStart = activeRange.from === cell.ymd;
+                const isEnd = activeRange.to === cell.ymd;
                 const inRange =
-                  Boolean(value.from && value.to) &&
-                  cell.ymd > value.from &&
-                  cell.ymd < value.to;
+                  Boolean(activeRange.from && activeRange.to) &&
+                  cell.ymd > activeRange.from &&
+                  cell.ymd < activeRange.to;
                 return (
                   <button
                     key={cell.ymd}
@@ -287,9 +304,9 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
               </label>
               <input
                 type="date"
-                value={value.from}
-                max={value.to || undefined}
-                onChange={(e) => onChange({ ...value, from: e.target.value })}
+                value={activeRange.from}
+                max={activeRange.to || undefined}
+                onChange={(e) => updateRange({ ...activeRange, from: e.target.value })}
                 className="w-full h-8 px-2 border border-slate-200 rounded-xs text-[11px] font-mono text-slate-800 focus:outline-none focus:border-slate-900"
               />
             </div>
@@ -299,18 +316,25 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
               </label>
               <input
                 type="date"
-                value={value.to}
-                min={value.from || undefined}
-                onChange={(e) => onChange({ ...value, to: e.target.value })}
+                value={activeRange.to}
+                min={activeRange.from || undefined}
+                onChange={(e) => updateRange({ ...activeRange, to: e.target.value })}
                 className="w-full h-8 px-2 border border-slate-200 rounded-xs text-[11px] font-mono text-slate-800 focus:outline-none focus:border-slate-900"
               />
             </div>
           </div>
 
+          {isInvalidRange && (
+            <div className="text-[11px] text-red-600 font-medium">
+              From date cannot be later than To date.
+            </div>
+          )}
+
           <div className="flex items-center justify-between pt-2 border-t border-slate-100">
             <button
               type="button"
               onClick={() => {
+                setDraft({ from: '', to: '' });
                 onChange({ from: '', to: '' });
                 setOpen(false);
               }}
@@ -320,8 +344,15 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setOpen(false)}
-              className="px-2.5 py-1 text-[11px] font-semibold bg-slate-900 text-white rounded-xs hover:bg-slate-800"
+              disabled={isInvalidRange}
+              onClick={() => {
+                if (isInvalidRange) return;
+                if (commitOnApply) {
+                  onChange(draft);
+                }
+                setOpen(false);
+              }}
+              className="px-2.5 py-1 text-[11px] font-semibold bg-slate-900 text-white rounded-xs hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Apply
             </button>
